@@ -53,6 +53,7 @@ pub fn dummy_app() -> (App, mpsc::UnboundedReceiver<Event>, TempDir) {
         about_inflight: HashSet::new(),
         about_pending: std::collections::VecDeque::new(),
         about_fetcher,
+        ai_replies: crate::store::ai_replies::AiReplies::off(),
         session_path: tmp.path().join("session.json"),
         timestamps: TimestampStyle::Relative,
         metrics: MetricsStyle::Visible,

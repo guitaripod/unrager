@@ -73,7 +73,7 @@ pub async fn home(
         }
         None => home_live(&state, q.following, count, cursor, q.mode.as_deref()).await?,
     };
-    Ok(serve(&state, page).await)
+    Ok(serve_pruned(&state, page).await)
 }
 
 /// Live fetch used when the materialized buffer is still cold (e.g. the very
@@ -233,7 +233,7 @@ pub async fn search(
         "/data/search_by_raw_query/search_timeline/timeline/instructions",
     )?;
     let page = timeline::walk(instructions);
-    Ok(serve(
+    Ok(serve_pruned(
         &state,
         TimelinePage {
             tweets: page.tweets,
@@ -306,7 +306,7 @@ pub async fn mentions(
         "/data/search_by_raw_query/search_timeline/timeline/instructions",
     )?;
     let page = timeline::walk(instructions);
-    Ok(serve(
+    Ok(serve_pruned(
         &state,
         TimelinePage {
             tweets: page.tweets,
@@ -384,6 +384,7 @@ pub async fn notifications(
     let notifications: Vec<unrager_model::Notification> = page
         .notifications
         .into_iter()
+        .filter(|n| !state.ai_replies.lists_all(&n.actors))
         .map(|n| unrager_model::Notification {
             others_count: Some(n.people_count().saturating_sub(n.actors.len() as u64))
                 .filter(|unlisted| *unlisted > 0),
@@ -414,6 +415,16 @@ pub async fn notifications(
         notifications,
         cursor: page.next_cursor,
     }))
+}
+
+/// `serve` for the feeds the AI reply list applies to (Home, search,
+/// mentions), less the listed accounts' posts.
+async fn serve_pruned(state: &AppState, mut page: TimelinePage) -> Json<TimelinePage> {
+    let dropped = state.ai_replies.drop_posts(&mut page.tweets, None);
+    if dropped > 0 {
+        tracing::debug!(dropped, "left out posts by accounts on the AI reply list");
+    }
+    serve(state, page).await
 }
 
 /// Hands a page to the client, keeping its tweets for follow-up requests

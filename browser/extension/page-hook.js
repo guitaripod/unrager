@@ -1,7 +1,9 @@
 /// Runs in the page's own JS world (manifest `"world": "MAIN"`), so its
 /// patches are the fetch/XMLHttpRequest X's bundle actually calls. It reads
-/// the response X consumes without rewriting it, and puts back the height of
-/// a row the content script hides after X measured it.
+/// the Home timelines X consumes, takes the AI reply list's accounts out of
+/// Home, search and a post's replies (`ai-replies.js`) before X sees them,
+/// and puts back the height of a row the content script hides after X
+/// measured it.
 (() => {
   /// X's Home timelines by the names this hook reports them under. The web
   /// app has called them `HomeTimeline`, `HomeTimelineQuery` and
@@ -12,6 +14,57 @@
     const m = OP.exec(String(url || ""));
     return m ? m[1] : null;
   };
+
+  /// The timelines the AI reply list prunes.
+  const PRUNED = /\/graphql\/[^/?]+\/(?:Home(?:Latest)?Timeline(?:Query)?|TweetDetail|SearchTimeline)(?:[/?#]|$)/;
+  /// How long a response waits for the list on a fresh page, before the
+  /// content script has handed it over.
+  const LIST_WAIT_MS = 1500;
+  const ai = { listed: new Set(), arrived: null };
+  const listArrived = new Promise((resolve) => {
+    ai.arrived = resolve;
+  });
+
+  /// The content script hands the list over as a JSON array of account ids
+  /// as soon as it has read it from storage, and again when it changes.
+  function hookList() {
+    document.addEventListener("unrager:ai-replies", (e) => {
+      if (typeof e.detail !== "string") return;
+      try {
+        const ids = JSON.parse(e.detail);
+        if (Array.isArray(ids)) ai.listed = new Set(ids.map(String));
+      } catch (_) {}
+      ai.arrived();
+    });
+  }
+
+  const listReady = () =>
+    Promise.race([listArrived, new Promise((resolve) => setTimeout(resolve, LIST_WAIT_MS))]);
+
+  const prunes = (url) => PRUNED.test(String(url || ""));
+
+  /// The post a post page is about, from TweetDetail's `variables`, which
+  /// stays even when its author is listed: the reader opened it.
+  function focalOf(url) {
+    try {
+      const variables = new URL(String(url), location.href).searchParams.get("variables");
+      const id = variables && JSON.parse(variables).focalTweetId;
+      return id ? String(id) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The body X gets for a pruned timeline: the listed accounts' posts
+  /// taken out, or the body as it came when none were in it.
+  function pruned(url, body) {
+    if (!body || !ai.listed.size || typeof unragerAiReplies === "undefined") return body;
+    try {
+      return unragerAiReplies.pruneText(body, ai.listed, focalOf(url)) || body;
+    } catch (_) {
+      return body;
+    }
+  }
 
   /// Hands a timeline body to the isolated-world content script. A DOM
   /// event runs every world's listeners before `dispatchEvent` returns, so
@@ -30,13 +83,18 @@
   function hookXhr() {
     const xhrOps = new WeakMap();
     const { open, send } = XMLHttpRequest.prototype;
+    const xhrUrls = new WeakMap();
     XMLHttpRequest.prototype.open = function (_method, url) {
       const op = opFor(url);
       if (op) xhrOps.set(this, op);
       else xhrOps.delete(this);
+      if (prunes(url)) xhrUrls.set(this, String(url));
+      else xhrUrls.delete(this);
       return open.apply(this, arguments);
     };
     XMLHttpRequest.prototype.send = function () {
+      const url = xhrUrls.get(this);
+      if (url) prunesXhr(this, url);
       const op = xhrOps.get(this);
       if (op) {
         loading(op);
@@ -60,6 +118,65 @@
     };
   }
 
+  /// Serves a finished request's text pruned, read once per request, through
+  /// the instance's own `responseText`/`response`. A list that hasn't
+  /// arrived yet leaves the request as it came: XHR can't wait for it.
+  function prunesXhr(xhr, url) {
+    const proto = XMLHttpRequest.prototype;
+    const text = Object.getOwnPropertyDescriptor(proto, "responseText");
+    const response = Object.getOwnPropertyDescriptor(proto, "response");
+    if (!text || !text.get || !response || !response.get) return;
+    let memo = null;
+    const finished = () => {
+      if (xhr.readyState !== 4 || xhr.status < 200 || xhr.status >= 300) return null;
+      if (memo === null) {
+        let raw = null;
+        try {
+          raw = text.get.call(xhr);
+        } catch (_) {
+          raw = null;
+        }
+        memo = { raw, body: raw ? pruned(url, raw) : raw };
+      }
+      return memo;
+    };
+    Object.defineProperty(xhr, "responseText", {
+      configurable: true,
+      get() {
+        const done = (xhr.responseType === "" || xhr.responseType === "text") && finished();
+        return done ? done.body : text.get.call(xhr);
+      },
+    });
+    Object.defineProperty(xhr, "response", {
+      configurable: true,
+      get() {
+        const type = xhr.responseType;
+        if (type !== "" && type !== "text" && type !== "json") return response.get.call(xhr);
+        if (type === "json") {
+          const original = response.get.call(xhr);
+          if (xhr.readyState !== 4 || !original || !ai.listed.size) return original;
+          if (memo === null) {
+            const input = JSON.stringify(original);
+            const body = pruned(url, input);
+            memo = { json: body !== input ? JSON.parse(body) : original };
+          }
+          return memo.json;
+        }
+        const done = finished();
+        return done ? done.body : response.get.call(xhr);
+      },
+    });
+  }
+
+  /// A response carrying `body` in place of the one X fetched, with the same
+  /// status and headers, less those that described the original bytes.
+  function rebuilt(res, body) {
+    const headers = new Headers(res.headers);
+    headers.delete("content-length");
+    headers.delete("content-encoding");
+    return new Response(body, { status: res.status, statusText: res.statusText, headers });
+  }
+
   /// X's web app fetches its timelines. A JSON timeline reaches X only once
   /// its body has been read here and handed on, so its posts are known
   /// before X can render them; X reads the whole body before parsing it
@@ -72,24 +189,26 @@
       const op = opFor(url);
       if (op) loading(op);
       const pending = origFetch.apply(this, arguments);
-      if (!op) return pending;
+      const pruning = prunes(url);
+      if (!op && !pruning) return pending;
       return pending.then((res) => {
+        const json = /json/i.test(res.headers.get("content-type") || "");
         let read = null;
         try {
           if (res.ok) {
-            read = res
-              .clone()
-              .text()
-              .then((body) => {
-                if (body) post(op, body);
+            const listed = pruning && json ? listReady() : Promise.resolve();
+            read = Promise.all([res.clone().text(), listed])
+              .then(([raw]) => {
+                const body = pruning ? pruned(url, raw) : raw;
+                if (op && body) post(op, body);
+                return body !== raw ? rebuilt(res, body) : res;
               })
-              .catch(() => {});
+              .catch(() => res);
           }
         } catch (_) {
           read = null;
         }
-        const json = /json/i.test(res.headers.get("content-type") || "");
-        return read && json ? read.then(() => res) : res;
+        return read && json ? read : res;
       });
     };
   }
@@ -277,6 +396,7 @@
     document.addEventListener("unrager:rowsize", onRowSize);
   }
 
+  hookList();
   hookXhr();
   hookFetch();
   exposeStatus();

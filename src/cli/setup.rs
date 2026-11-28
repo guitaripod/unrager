@@ -52,6 +52,14 @@ const EXTENSION_FILES: &[(&str, &[u8])] = &[
         include_bytes!("../../browser/extension/manifest.json"),
     ),
     (
+        "ai-replies.js",
+        include_bytes!("../../browser/extension/ai-replies.js"),
+    ),
+    (
+        "ai-replies-sync.js",
+        include_bytes!("../../browser/extension/ai-replies-sync.js"),
+    ),
+    (
         "page-hook.js",
         include_bytes!("../../browser/extension/page-hook.js"),
     ),

@@ -93,6 +93,7 @@ pub async fn thread(
     let page = timeline::walk(instructions);
     let continuation = q.cursor.is_some();
     let (mut focal, mut ancestors, mut replies) = split_thread(page.tweets, &id, continuation);
+    state.ai_replies.drop_posts(&mut replies, None);
 
     if focal.is_none() && !continuation {
         return Err(ApiError::not_found("focal tweet not in thread"));

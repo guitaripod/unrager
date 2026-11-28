@@ -134,6 +134,9 @@ pub struct App {
     pub about_inflight: HashSet<String>,
     pub about_pending: std::collections::VecDeque<(String, String)>,
     pub about_fetcher: AboutFetcher,
+    /// Accounts left out of Home, search, mentions, replies and
+    /// notifications (`[ai_replies] hide`).
+    pub ai_replies: Arc<crate::store::ai_replies::AiReplies>,
     pub session_path: PathBuf,
     pub timestamps: TimestampStyle,
     pub metrics: MetricsStyle,
@@ -328,6 +331,11 @@ impl App {
         let session_path = config_dir.join("session.json");
 
         let app_config = AppConfig::load(&config_dir);
+        let ai_replies = crate::store::ai_replies::AiReplies::start(
+            app_config.ai_replies.hide,
+            &cache_dir,
+            crate::store::ai_replies::DEFAULT_URL,
+        );
 
         let (filter_cfg, filter_cache, filter_classifier) =
             super::app_llm::init_filter_stack(&config_dir, &cache_dir);
@@ -451,6 +459,7 @@ impl App {
             about_inflight: HashSet::new(),
             about_pending: std::collections::VecDeque::new(),
             about_fetcher,
+            ai_replies,
             session_path,
             timestamps: loaded_timestamps,
             metrics: loaded_metrics,
@@ -738,6 +747,7 @@ impl App {
         if !matches!(event, Event::Render | Event::Tick) {
             self.dirty = true;
         }
+        let event = self.without_listed_accounts(event);
         match event {
             Event::Render => {
                 const BLURRED_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);

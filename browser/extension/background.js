@@ -103,6 +103,29 @@ async function getJson(path, timeoutMs = READ_TIMEOUT_MS, method = "GET", payloa
   }
 }
 
+/// How long a failed fetch of the AI reply list waits before another page
+/// may ask again, so a server that's down isn't asked on every page load.
+const AI_REPLIES_RETRY_MS = 5 * 60 * 1000;
+let aiRepliesTriedAt = 0;
+
+/// Fetches the AI reply list from the server and keeps it in local storage,
+/// where every tab's `ai-replies-sync.js` reads it and sees it change. A
+/// server without the route, or with the list off, leaves nothing listed.
+async function refreshAiReplies() {
+  if (Date.now() - aiRepliesTriedAt < AI_REPLIES_RETRY_MS) return;
+  aiRepliesTriedAt = Date.now();
+  try {
+    const body = await getJson("/api/ai-replies");
+    const ids = body && body.enabled && Array.isArray(body.ids) ? body.ids.map(String) : [];
+    await chrome.storage.local.set({ aiReplies: { ids, fetchedAt: Date.now() } });
+    aiRepliesTriedAt = 0;
+  } catch (err) {
+    if (err && err.status === 404) {
+      await chrome.storage.local.set({ aiReplies: { ids: [], fetchedAt: Date.now() } });
+    }
+  }
+}
+
 /// What a content script gets back when a request fails.
 function failure(err) {
   const aborted = err && err.name === "AbortError";
@@ -360,6 +383,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       (err) => sendResponse({ ok: false, error: String((err && err.message) || err) })
     );
     return true;
+  }
+  if (msg.type === "aiReplies") {
+    refreshAiReplies().catch(() => {});
+    return false;
   }
   if (msg.type === "warm") {
     post("/api/filter/warm", {}, WARM_TIMEOUT_MS).catch(() => {});

@@ -28,6 +28,20 @@ pub struct AppConfig {
     pub feed: FeedConfig,
     #[serde(default)]
     pub about: AboutConfig,
+    #[serde(default)]
+    pub ai_replies: AiRepliesConfig,
+}
+
+/// The Blocked for AI Reply list of accounts run by AI reply bots.
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct AiRepliesConfig {
+    /// Leave the listed accounts' posts and replies out of Home, search,
+    /// mentions, the replies under a post and notifications. Off by default:
+    /// the list is a third party's judgement. The list is fetched from
+    /// blockedforaireply.com every 30 minutes; the request carries nothing
+    /// about you.
+    #[serde(default)]
+    pub hide: bool,
 }
 
 /// Where country flags come from.

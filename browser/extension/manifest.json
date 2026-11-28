@@ -27,13 +27,13 @@
   "content_scripts": [
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
-      "js": ["page-hook.js"],
+      "js": ["ai-replies.js", "page-hook.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
-      "js": ["timeline.js", "content-rweb.js", "content.js", "insights-model.js", "insights.js"],
+      "js": ["ai-replies-sync.js", "timeline.js", "content-rweb.js", "content.js", "insights-model.js", "insights.js"],
       "css": ["content.css"],
       "run_at": "document_start"
     }

@@ -10,6 +10,7 @@ use crate::parse::user as parse_user;
 use crate::server::notif_sync::NotificationSync;
 use crate::server::quotes::{self, QuoteHydrator};
 use crate::store::about::{self, AboutFetcher, AboutStore};
+use crate::store::ai_replies::{self, AiReplies};
 use crate::store::community::{self, CommunityCache};
 use crate::store::feed::FeedStore;
 use crate::store::ingest::Activity;
@@ -78,6 +79,10 @@ pub struct AppState {
     /// session already resolved answer instantly here and vice versa.
     pub about: Mutex<AboutStore>,
     pub about_fetcher: AboutFetcher,
+    /// Accounts whose posts are left out of Home, search, mentions, replies
+    /// and notifications (`[ai_replies] hide`), and the list the browser
+    /// extension prunes x.com's own timelines with.
+    pub ai_replies: Arc<AiReplies>,
     /// What X last said about the user's own posts (`insights.db`).
     pub insights: std::sync::Mutex<InsightsStore>,
     /// One lock per post and part, so concurrent asks for the same missing
@@ -164,6 +169,12 @@ impl AppState {
         });
         let about_fetcher = AboutFetcher::new(gql.clone()).with_community(community);
 
+        let ai_replies = AiReplies::start(
+            app_config.ai_replies.hide,
+            &cache_dir,
+            ai_replies::DEFAULT_URL,
+        );
+
         let session_path = config_dir.join("server-session.json");
         let state: SessionState = load_session_state(&session_path).unwrap_or_default();
 
@@ -182,6 +193,7 @@ impl AppState {
             activity: Arc::new(Activity::idle()),
             about: Mutex::new(about_store),
             about_fetcher,
+            ai_replies,
             insights: std::sync::Mutex::new(InsightsStore::open(&insights::db_path(&cache_dir))?),
             insight_locks: std::sync::Mutex::new(HashMap::new()),
             insight_refreshing: std::sync::Mutex::new(HashSet::new()),

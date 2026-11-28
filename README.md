@@ -233,11 +233,12 @@ If the model isn't answering, X keeps working as usual: unrager fails open. A ne
 
 ## Privacy
 
-- The extension reads only the Home timeline responses X already sends your browser. It requests nothing from X itself and changes nothing X sends; it only hides posts on your screen. The stats on your own posts come from a full `unrager serve` (`--apps`), which asks X, as you, for your posts' analytics, likers, reposters and quotes, holding back its automatic lookups before they'd use the last tenth of X's budget for them. The **Not interested** button clicks X's own menu item for you, so what X hears is exactly what it would from the menu.
+- The extension reads only the Home timeline responses X already sends your browser. It requests nothing from X itself and changes nothing X sends, unless `[ai_replies] hide` is on (see [AI reply bots](#configuration)): then it takes the listed accounts' posts out of Home, search and a post's replies before x.com draws them. Otherwise it only hides posts on your screen. The stats on your own posts come from a full `unrager serve` (`--apps`), which asks X, as you, for your posts' analytics, likers, reposters and quotes, holding back its automatic lookups before they'd use the last tenth of X's budget for them. The **Not interested** button clicks X's own menu item for you, so what X hears is exactly what it would from the menu.
 - Post text goes from the extension to unrager on your computer, and from unrager to your model. There's no account, no telemetry, and no server of ours in the loop.
 - The background server `unrager setup` installs runs in filter-only mode: it never reads your X login and never talks to X.
 - The server answers only the extension and the iPhone app. Requests from web pages are refused, so a site you visit can't use it through your browser.
 - The one optional exception is `[about] community_cache` (off by default; see [Country flags](#configuration)): with it on, `unrager serve` sends the handles of the authors on screen to the X-Posed community cache to look up their country.
+- `[ai_replies] hide` (off by default) downloads a public list of account ids from blockedforaireply.com every 30 minutes. The request carries nothing about you or what you read.
 
 ## Also in the box
 
@@ -498,6 +499,18 @@ Flags come from X's own "About this account" lookup, one author at a time on you
 ```toml
 [about]
 community_cache = true
+```
+
+</details>
+
+<details>
+<summary><strong>AI reply bots</strong></summary>
+
+[Blocked for AI Reply](https://blockedforaireply.com) keeps a list of accounts that flood X with replies written by AI reply bots, reviewed by people, with an appeal for anyone listed by mistake. With it on, unrager leaves those accounts' posts out of Home, search, mentions, the replies under a post (with the replies that answer them) and notifications only they are in, in the extension, the iPhone app and the terminal client. A post you open stays, and so do profiles and bookmarks, where you went looking. The list is fetched every 30 minutes and kept in the cache directory, so a restart hides at once. It is off by default because the list is someone else's judgement.
+
+```toml
+[ai_replies]
+hide = true
 ```
 
 </details>

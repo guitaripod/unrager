@@ -170,6 +170,7 @@ fn spawn_ingest(state: &Arc<AppState>, mut shutdown_rx: tokio::sync::watch::Rece
 fn filter_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/health", get(routes::health::health))
+        .route("/ai-replies", get(routes::ai_replies::list))
         .route("/classify", post(routes::classify::classify))
         .route("/filter/status", get(routes::classify::status))
         .route("/filter/warm", post(routes::classify::warm))

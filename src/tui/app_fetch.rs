@@ -12,6 +12,45 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 impl App {
+    /// Leaves the AI reply list's accounts out of the replies under a post
+    /// that just arrived (never the post itself or what it answers), and out
+    /// of notifications that only they are in. Timelines are pruned in
+    /// `handle_timeline_loaded`, which the stored Home feed reaches directly.
+    pub(super) fn without_listed_accounts(&self, mut event: Event) -> Event {
+        if !self.ai_replies.enabled() {
+            return event;
+        }
+        let list = &self.ai_replies;
+        match &mut event {
+            Event::ThreadLoaded {
+                focal_id,
+                result: Ok(page),
+            }
+            | Event::InlineThreadLoaded {
+                focal_id,
+                result: Ok(page),
+            }
+            | Event::ThreadRefreshed {
+                focal_id,
+                result: Ok(page),
+            } => {
+                let first_reply = page
+                    .tweets
+                    .iter()
+                    .position(|t| t.rest_id == *focal_id)
+                    .map_or(0, |focal| focal + 1);
+                let mut replies = page.tweets.split_off(first_reply);
+                list.drop_posts(&mut replies, None);
+                page.tweets.append(&mut replies);
+            }
+            Event::NotificationsLoaded { page } => {
+                page.notifications.retain(|n| !list.lists_all(&n.actors));
+            }
+            _ => {}
+        }
+        event
+    }
+
     pub fn load_initial(&mut self) {
         self.spawn_self_handle_resolve();
         self.fetch_source(false, false);
@@ -256,6 +295,14 @@ impl App {
                     self.enqueue_about(&user, &mut batch_seen);
                     self.drain_about_pending();
                     self.source.profile_user = Some(user);
+                }
+                if matches!(
+                    kind,
+                    SourceKind::Home { .. }
+                        | SourceKind::Search { .. }
+                        | SourceKind::Mentions { .. }
+                ) {
+                    self.ai_replies.drop_posts(&mut page.tweets, None);
                 }
                 self.prepare_filter_cache(&page.tweets);
                 let total_incoming = page.tweets.len();
@@ -1670,6 +1717,53 @@ mod pending_state_tests {
             detail.tweet.rest_id, "t1",
             "a leaked scroll target must not re-root an unrelated thread into conversation view"
         );
+    }
+
+    #[tokio::test]
+    async fn listed_accounts_leave_the_replies_and_the_home_feed() {
+        let (mut app, _rx, _tmp) = dummy_app();
+        app.ai_replies = crate::store::ai_replies::AiReplies::listing(&[7]);
+        let by = |id: &str, author: &str| {
+            let mut t = make_tweet(id, id);
+            t.author.rest_id = author.into();
+            t
+        };
+        let mut parent = by("p", "7");
+        parent.in_reply_to_tweet_id = None;
+        let mut focal = by("t1", "7");
+        focal.in_reply_to_tweet_id = Some("p".into());
+        let mut bot = by("r1", "7");
+        bot.in_reply_to_tweet_id = Some("t1".into());
+        let mut person = by("r2", "2");
+        person.in_reply_to_tweet_id = Some("t1".into());
+        let event = app.without_listed_accounts(Event::ThreadLoaded {
+            focal_id: "t1".into(),
+            result: Ok(make_page(vec![parent, focal, bot, person])),
+        });
+        let Event::ThreadLoaded {
+            result: Ok(page), ..
+        } = event
+        else {
+            panic!("expected the thread page back");
+        };
+        let ids: Vec<&str> = page.tweets.iter().map(|t| t.rest_id.as_str()).collect();
+        assert_eq!(ids, ["p", "t1", "r2"], "the post and what it answers stay");
+
+        let kind = SourceKind::Home { following: true };
+        app.source = crate::tui::source::Source::new(kind.clone());
+        app.handle_timeline_loaded(
+            kind,
+            Ok(make_page(vec![by("h1", "7"), by("h2", "2")])),
+            false,
+            false,
+        );
+        let home: Vec<&str> = app
+            .source
+            .tweets
+            .iter()
+            .map(|t| t.rest_id.as_str())
+            .collect();
+        assert_eq!(home, ["h2"]);
     }
 
     #[tokio::test]

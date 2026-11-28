@@ -1,4 +1,5 @@
 pub mod about;
+pub mod ai_replies;
 pub mod classify;
 pub mod compose;
 pub mod config;

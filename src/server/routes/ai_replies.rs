@@ -15,11 +15,7 @@ pub struct AiRepliesResponse {
 /// the browser extension to prune x.com's own timelines and replies with.
 /// Empty while the list is off.
 pub async fn list(State(state): State<Arc<AppState>>) -> Json<AiRepliesResponse> {
-    let mut ids: Vec<u64> = if state.ai_replies.enabled() {
-        state.ai_replies.snapshot().iter().copied().collect()
-    } else {
-        Vec::new()
-    };
+    let mut ids: Vec<u64> = state.ai_replies.snapshot().iter().copied().collect();
     ids.sort_unstable();
     Json(AiRepliesResponse {
         enabled: state.ai_replies.enabled(),

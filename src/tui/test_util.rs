@@ -4,6 +4,7 @@ use crate::gql::{GqlClient, QueryIdStore};
 use crate::model::{Tweet, User};
 use crate::parse::timeline::TimelinePage;
 use crate::store::about::{AboutFetcher, AboutStore};
+use crate::store::ai_replies::AiReplies;
 use crate::tui::app::*;
 use crate::tui::event::Event;
 use crate::tui::filter::FilterMode;
@@ -53,7 +54,7 @@ pub fn dummy_app() -> (App, mpsc::UnboundedReceiver<Event>, TempDir) {
         about_inflight: HashSet::new(),
         about_pending: std::collections::VecDeque::new(),
         about_fetcher,
-        ai_replies: crate::store::ai_replies::AiReplies::off(),
+        ai_replies: AiReplies::off(),
         session_path: tmp.path().join("session.json"),
         timestamps: TimestampStyle::Relative,
         metrics: MetricsStyle::Visible,

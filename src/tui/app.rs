@@ -4,6 +4,7 @@ use crate::error::Result;
 use crate::gql::GqlClient;
 use crate::model::Tweet;
 use crate::store::about::{AboutFetcher, AboutStore};
+use crate::store::ai_replies::{self, AiReplies};
 use crate::store::feed::FeedStore;
 use crate::store::ingest::Activity;
 use crate::tui::ask;
@@ -136,7 +137,7 @@ pub struct App {
     pub about_fetcher: AboutFetcher,
     /// Accounts left out of Home, search, mentions, replies and
     /// notifications (`[ai_replies] hide`).
-    pub ai_replies: Arc<crate::store::ai_replies::AiReplies>,
+    pub ai_replies: Arc<AiReplies>,
     pub session_path: PathBuf,
     pub timestamps: TimestampStyle,
     pub metrics: MetricsStyle,
@@ -331,10 +332,10 @@ impl App {
         let session_path = config_dir.join("session.json");
 
         let app_config = AppConfig::load(&config_dir);
-        let ai_replies = crate::store::ai_replies::AiReplies::start(
+        let ai_replies = AiReplies::start(
             app_config.ai_replies.hide,
             &cache_dir,
-            crate::store::ai_replies::DEFAULT_URL,
+            ai_replies::DEFAULT_URL,
         );
 
         let (filter_cfg, filter_cache, filter_classifier) =

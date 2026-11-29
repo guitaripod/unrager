@@ -76,8 +76,9 @@ const unragerAiReplies = (() => {
     const items = moduleItems(content);
     if (!items || !items.length) return { gone: false, removed: 0 };
     if (out(itemTweet(items[0]))) {
-      for (const item of items.slice(1)) out(itemTweet(item));
-      return { gone: true, removed: items.length };
+      const rest = items.slice(1).filter((item) => itemTweet(item));
+      for (const item of rest) out(itemTweet(item));
+      return { gone: true, removed: 1 + rest.length };
     }
     const kept = items.filter((item) => !out(itemTweet(item)));
     const removed = items.length - kept.length;

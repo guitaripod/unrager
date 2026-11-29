@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+## [0.34.0] — 2026-11-29
+
 - **AI reply bots can be left out everywhere.** With `[ai_replies] hide = true` in `config.toml`, the accounts on the [Blocked for AI Reply](https://blockedforaireply.com) list (people-reviewed, with an appeal for mistakes) leave Home, search, mentions, the replies under a post and the notifications only they are in, in the browser extension, the iPhone app and the terminal client. A bot's reply takes the replies answering it along, so nothing is left answering a post that isn't there; a post you open, profiles and bookmarks stay whole. On x.com the extension takes them out of X's own responses before the page draws them, so nothing flashes or leaves a gap. unrager fetches the list every 30 minutes (a conditional request that carries nothing about you), keeps it on disk for the next start, and serves it to the extension at `GET /api/ai-replies`, filter-only server included.
 
 - **On an iPad, the tab bar draws in as you scroll, a second tap on Home flips the feed, and a mini on its side shows three columns.** The floating bar at the bottom shrinks to the tab you are on while you scroll down and comes back when you scroll up, reach the top or tap it, like the iPhone's. Tapping the tab you are already on does what it does on the iPhone: it closes whatever is open over the tab's list, and two taps on Home switch between For You and Following (the taps were never reported on iPad). An iPad mini held sideways with the sidebar closed left a wide margin on both sides of a two-column board; it now sets three columns across the whole window, and keeps two beside an open sidebar.
@@ -482,7 +484,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 - **Mordor wallpaper + fiery accents** on the For You feed. Dark-theme + dark-terminal only; ambient whisper and the filter continue regardless.
 
-[Unreleased]: https://github.com/guitaripod/unrager/compare/0.33.0...HEAD
+[Unreleased]: https://github.com/guitaripod/unrager/compare/0.34.0...HEAD
+[0.34.0]: https://github.com/guitaripod/unrager/releases/tag/0.34.0
 [0.33.0]: https://github.com/guitaripod/unrager/releases/tag/0.33.0
 [0.32.0]: https://github.com/guitaripod/unrager/releases/tag/0.32.0
 [0.31.2]: https://github.com/guitaripod/unrager/releases/tag/0.31.2

@@ -192,7 +192,7 @@ timeout_seconds = 120</code></pre>
       <div class="qa">
         <details>
           <summary>Does anything leave my computer?</summary>
-          <p>No. The extension hands posts to unrager on <code>localhost</code>, and unrager hands them to your model. There's no account and no telemetry. The background server setup installs never reads your X login and never talks to X, and it refuses requests from web pages, so a site you visit can't use it.</p>
+          <p>No. The extension hands posts to unrager on <code>localhost</code>, and unrager hands them to your model. There's no account and no telemetry. The background server setup installs never reads your X login and never talks to X, and it refuses requests from web pages, so a site you visit can't use it. If you turn on the AI reply bot list, unrager downloads that public list every 30 minutes; the request says nothing about you.</p>
         </details>
         <details>
           <summary>What if my model is off, or slow?</summary>
@@ -216,7 +216,11 @@ timeout_seconds = 120</code></pre>
         </details>
         <details>
           <summary>Does it filter replies, search and profiles too?</summary>
-          <p>No, only your Home timeline, For you and Following. When you open a profile, a thread or a search, you went looking, so you see all of it.</p>
+          <p>The model only judges your Home timeline, For you and Following. When you open a profile, a thread or a search, you went looking, so you see all of it, apart from AI reply bots if you hide them.</p>
+        </details>
+        <details>
+          <summary>Can it hide AI reply bots?</summary>
+          <p>Yes. Add <code>[ai_replies]</code> with <code>hide = true</code> to <code>config.toml</code> and unrager leaves out the accounts on the <a href="https://blockedforaireply.com">Blocked for AI Reply</a> list, which people review and anyone listed by mistake can appeal. Their replies disappear from threads, along with the replies answering them, and their posts from Home, search and your notifications, in the extension, the terminal client and the iPhone app. On x.com they're taken out before the page draws, so nothing flashes. A post you open and profiles stay whole. It's off by default because the list is someone else's call.</p>
         </details>
       </div>
     </section>

@@ -38,6 +38,17 @@ final class RootViewController: UIViewController {
     /// Each tab's navigation stack, in bar order.
     var viewControllers: [UIViewController]? { stacks }
 
+    #if DEBUG
+    /// Selects a tab by identity for the screenshot routes, and answers its
+    /// stack: the user can reorder or drop tabs, so a route that assumed a bar
+    /// index would open the wrong screen on a device that did.
+    func debugSelect(_ item: TabItem) -> UINavigationController? {
+        guard let index = selectedTabs.firstIndex(of: item) else { return nil }
+        selectedIndex = index
+        return stacks[index] as? UINavigationController
+    }
+    #endif
+
     /// The tab showing. Setting it is the same switch the bar makes.
     var selectedIndex: Int {
         get { currentIndex }

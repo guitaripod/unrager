@@ -2,10 +2,11 @@ import UIKit
 import UnragerKit
 
 /// What a row can do beyond opening: show a person, list the people behind a
-/// group, follow back.
+/// group, preview that group as cards, follow back.
 struct NotificationRowActions {
     var openProfile: (String) -> Void
     var openPeople: () -> Void
+    var peekPeople: () -> Void
     var followBack: () -> Void
     var toggleLike: () -> Void
 }
@@ -104,6 +105,10 @@ final class NotificationCell: UICollectionViewListCell {
             Haptics.selection()
             self?.avatarTapped()
         }, for: .touchUpInside)
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(peekPressed(_:)))
+        press.minimumPressDuration = 0.28
+        press.allowableMovement = 14
+        avatars.addGestureRecognizer(press)
 
         avatars.setContentHuggingPriority(.required, for: .horizontal)
         avatars.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -268,6 +273,10 @@ final class NotificationCell: UICollectionViewListCell {
             }
         }
         if NotificationPresentation.hasPeopleList(notification) {
+            custom.append(UIAccessibilityCustomAction(name: "Preview people") { [weak self] _ in
+                self?.applied?.actions.peekPeople()
+                return true
+            })
             custom.append(UIAccessibilityCustomAction(name: "See everyone") { [weak self] _ in
                 self?.applied?.actions.openPeople()
                 return true
@@ -295,6 +304,17 @@ final class NotificationCell: UICollectionViewListCell {
         } else if let actor = applied.notification.actors.first {
             applied.actions.openProfile(actor.handle)
         }
+    }
+
+    @objc private func peekPressed(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, let applied,
+              NotificationPresentation.hasPeopleList(applied.notification) else { return }
+        applied.actions.peekPeople()
+    }
+
+    /// Whether `point`, in `space`, lands on the faces that open the peek.
+    func avatarContains(_ point: CGPoint, in space: UIView) -> Bool {
+        avatars.bounds.contains(avatars.convert(point, from: space))
     }
 
     /// A single soft pulse of the accent over a row that just arrived.

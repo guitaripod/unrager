@@ -211,11 +211,67 @@ final class NotificationsViewController: UIViewController {
                 self?.navigationController?.pushViewController(ProfileViewController(handle: handle), animated: true)
             },
             openPeople: { [weak self] in self?.showPeople(of: notification) },
+            peekPeople: { [weak self] in self?.showPeek(of: notification) },
             followBack: { [weak self] in
                 guard let actor = notification.actors.first else { return }
                 self?.followLoader.follow(restID: actor.restID, handle: actor.handle)
             },
             toggleLike: { [weak self] in self?.toggleLike(notification) })
+    }
+
+    /// The notification's people as a card stack: the named faces at once, and
+    /// the post's wider list of likes or reposts behind them when the row is
+    /// about engagement.
+    private func showPeek(of notification: XNotification, startIndex: Int = 0) {
+        guard presentedViewController == nil, let group = peekGroup(for: notification) else { return }
+        let peek = PeoplePeekViewController(group: group, startIndex: startIndex)
+        present(peek, animated: false)
+    }
+
+    private func peekGroup(for notification: XNotification) -> PeekGroup? {
+        guard NotificationPresentation.hasPeopleList(notification) else { return nil }
+        let type = NotificationType(raw: notification.type)
+        let named = notification.actors.map { PeekPerson(actor: $0) }
+        let groupTotal = NotificationPresentation.peopleCount(notification)
+        let total = type == .like
+            ? max(notification.targetTweetLikeCount ?? 0, groupTotal)
+            : groupTotal
+        var engagement: (() async -> [PeekPerson])?
+        if let tweetID = notification.targetTweetID {
+            let api = AppEnvironment.shared.api
+            switch type {
+            case .like:
+                engagement = {
+                    ((try? await api.likers(tweetID: tweetID, cursor: nil))?.users ?? [])
+                        .map { PeekPerson(user: $0) }
+                }
+            case .repost:
+                engagement = {
+                    ((try? await api.reposters(tweetID: tweetID, cursor: nil))?.users ?? [])
+                        .map { PeekPerson(user: $0) }
+                }
+            default:
+                break
+            }
+        }
+        let seeAll: (() -> Void)?
+        if type == .like, let tweetID = notification.targetTweetID {
+            seeAll = { [weak self] in self?.showLikes(of: notification, tweetID: tweetID) }
+        } else {
+            seeAll = { [weak self] in self?.showPeople(of: notification) }
+        }
+        return PeekGroup(
+            style: type.style,
+            verb: type.style.verb,
+            people: named,
+            total: total,
+            groupTotal: groupTotal,
+            engagement: engagement,
+            onSeeAll: seeAll,
+            onFollowed: { [weak self] restID in self?.followLoader.noteFollowed(restID: restID) },
+            onOpenProfile: { [weak self] handle in
+                self?.navigationController?.pushViewController(ProfileViewController(handle: handle), animated: true)
+            })
     }
 
     private func toggleLike(_ notification: XNotification) {
@@ -904,6 +960,10 @@ extension NotificationsViewController: UICollectionViewDelegate {
                         point: CGPoint) -> UIContextMenuConfiguration? {
         guard let indexPath = indexPaths.first, let id = dataSource.itemIdentifier(for: indexPath),
               let notification = items[id] else { return nil }
+        if let cell = collectionView.cellForItem(at: indexPath) as? NotificationCell,
+           cell.avatarContains(point, in: collectionView) {
+            return nil
+        }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
             self?.menu(for: notification)
         }
@@ -911,6 +971,11 @@ extension NotificationsViewController: UICollectionViewDelegate {
 
     private func menu(for notification: XNotification) -> UIMenu {
         var primary: [UIMenuElement] = []
+        if NotificationPresentation.hasPeopleList(notification) {
+            primary.append(UIAction(title: "Preview people", image: DesignSystem.icon("rectangle.stack.person.crop")) {
+                [weak self] _ in self?.showPeek(of: notification)
+            })
+        }
         if let tweetID = notification.targetTweetID {
             primary.append(UIAction(title: "Open post", image: DesignSystem.icon("text.bubble")) { [weak self] _ in
                 self?.navigationController?.pushViewController(ThreadViewController(tweetID: tweetID), animated: true)
@@ -959,6 +1024,25 @@ extension NotificationsViewController {
         loadViewIfNeeded()
         guard let category = NotificationCategory(rawValue: raw) else { return }
         setCategory(category)
+    }
+
+    /// Opens the people peek on the `index`th group of the loaded list, at
+    /// `page`. The list loads after the route runs, so it waits for a row.
+    func debugPeek(index: Int = 0, page: Int = 0) {
+        loadViewIfNeeded()
+        waitForPeek(index: index, page: page, attempts: 40)
+    }
+
+    private func waitForPeek(index: Int, page: Int, attempts: Int) {
+        let groups = order.filter { items[$0].map(NotificationPresentation.hasPeopleList) ?? false }
+        if let id = groups.dropFirst(index).first, let notification = items[id], presentedViewController == nil {
+            showPeek(of: notification, startIndex: page)
+            return
+        }
+        guard attempts > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.waitForPeek(index: index, page: page, attempts: attempts - 1)
+        }
     }
 
     func debugShowMentions() { debugSelect(NotificationCategory.mentions.rawValue) }

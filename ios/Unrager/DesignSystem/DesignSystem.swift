@@ -202,6 +202,35 @@ enum DesignSystem {
                 for: .systemFont(ofSize: 14 * scale, weight: .semibold), maximumPointSize: 22)
         }
         static func title() -> UIFont { scaled(.title2, size: 22, weight: .heavy) }
+        /// A peek card's person: a step above a row's name, capped so a long
+        /// name and its seal still fit a narrow card at the accessibility sizes.
+        static func peekName() -> UIFont {
+            UIFontMetrics(forTextStyle: .title3).scaledFont(
+                for: .systemFont(ofSize: 19 * scale, weight: .bold), maximumPointSize: 26)
+        }
+        static func peekHandle() -> UIFont {
+            UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+                for: .systemFont(ofSize: 14 * scale, weight: .regular), maximumPointSize: 20)
+        }
+        static func peekBody() -> UIFont {
+            UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+                for: .systemFont(ofSize: 14 * scale, weight: .regular), maximumPointSize: 20)
+        }
+        static func peekMetric() -> UIFont {
+            UIFontMetrics(forTextStyle: .footnote).scaledFont(
+                for: .systemFont(ofSize: 12 * scale, weight: .regular), maximumPointSize: 14)
+        }
+        /// A peek's counts: larger than its words, capped so a four-digit figure
+        /// still leaves the labels and the action room on one line.
+        static func peekNumber() -> UIFont {
+            UIFontMetrics(forTextStyle: .footnote).scaledFont(
+                for: .systemFont(ofSize: 13 * scale, weight: .semibold), maximumPointSize: 16)
+        }
+        /// The "+1,419" at the foot of a group: a figure that carries the card.
+        static func peekCount() -> UIFont {
+            UIFontMetrics(forTextStyle: .largeTitle).scaledFont(
+                for: .systemFont(ofSize: 38 * scale, weight: .heavy), maximumPointSize: 48)
+        }
     }
 
     @MainActor

@@ -87,4 +87,10 @@ final class FollowStateLoader {
         states[restID] = state
         onChange?(restID)
     }
+
+    /// Records a follow made outside the list — in a people peek — so a row
+    /// that offers Follow back doesn't keep offering it.
+    func noteFollowed(restID: String) {
+        set(.followingNow, for: restID)
+    }
 }

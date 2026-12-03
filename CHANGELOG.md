@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Long-press the faces on a notification to preview everyone behind it.** A row that stands for more than one person opens a card stack: the people it named first, then the post's wider list of likes or reposts, each card with its banner, face, name, how they stand with you, bio and counts. A follower you haven't followed back can be followed from the card, a last card opens the full list, and the cards follow your finger at the display's refresh rate — 120 Hz on a ProMotion screen — with a tick as each new person arrives and no layout or image work in the scroll. Tap a card to open the profile.
+
 ## [0.34.0] — 2026-11-29
 
 - **AI reply bots can be left out everywhere.** With `[ai_replies] hide = true` in `config.toml`, the accounts on the [Blocked for AI Reply](https://blockedforaireply.com) list (people-reviewed, with an appeal for mistakes) leave Home, search, mentions, the replies under a post and the notifications only they are in, in the browser extension, the iPhone app and the terminal client. A bot's reply takes the replies answering it along, so nothing is left answering a post that isn't there; a post you open, profiles and bookmarks stay whole. On x.com the extension takes them out of X's own responses before the page draws them, so nothing flashes or leaves a gap. unrager fetches the list every 30 minutes (a conditional request that carries nothing about you), keeps it on disk for the next start, and serves it to the extension at `GET /api/ai-replies`, filter-only server included.

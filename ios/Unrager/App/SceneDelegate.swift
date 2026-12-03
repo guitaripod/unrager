@@ -117,12 +117,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                     root.showNotificationToast([n])
                 }
             case "notifications":
-                root.selectedIndex = 2
-                let list = (root.viewControllers?[2] as? UINavigationController)?
-                    .viewControllers.first as? NotificationsViewController
+                let list = root.debugSelect(.notifications)?.viewControllers.first as? NotificationsViewController
                 if parts.count > 1 { list?.debugSelect(parts[1]) }
                 if parts.count > 2, parts[2] == "end" { list?.debugScrollToEnd(times: 6, then: parts.count > 3 ? parts[3] : nil) }
                 if parts.count > 2, let points = Double(parts[2]) { list?.debugScroll(by: CGFloat(points)) }
+            case "peek":
+                let list = root.debugSelect(.notifications)?.viewControllers.first as? NotificationsViewController
+                let index = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+                let page = parts.count > 2 ? Int(parts[2]) ?? 0 : 0
+                list?.debugPeek(index: index, page: page)
             case "notifsettings":
                 root.selectedIndex = 3
                 let notificationSettings = NotificationSettingsViewController()

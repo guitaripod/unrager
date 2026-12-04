@@ -101,4 +101,17 @@ struct ArticleReaderTests {
         let link = XLink.classify(try #require(URL(string: address)))
         #expect((link == .article(tweetID: "2110000000000077824")) == opensReader)
     }
+
+    @Test("The progress line fills from the leading edge", arguments: [0.0, 0.25, 0.5, 1.0])
+    func progressFillsFromLeadingEdge(fraction: Double) {
+        let width: CGFloat = 1194
+        let bounds = CGRect(x: -width / 2, y: -1, width: width, height: 2)
+        let ltr = bounds.applying(ArticleViewController.progressTransform(fraction: fraction, width: width,
+                                                                          rightToLeft: false))
+        #expect(abs(ltr.minX + width / 2) < 0.01)
+        #expect(abs(ltr.maxX + width / 2 - max(fraction, 0.0001) * width) < 0.01)
+        let rtl = bounds.applying(ArticleViewController.progressTransform(fraction: fraction, width: width,
+                                                                          rightToLeft: true))
+        #expect(abs(rtl.maxX - width / 2) < 0.01)
+    }
 }

@@ -78,7 +78,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         self.tweetID = tweetID
         self.tweet = tweet ?? Self.previews[tweetID]
         super.init(nibName: nil, bundle: nil)
-        hidesBottomBarWhenPushed = false
+        hidesBottomBarWhenPushed = true
     }
 
     @available(*, unavailable)
@@ -135,6 +135,8 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         scroll.contentInsetAdjustmentBehavior = .automatic
         view.addManaged(scroll)
         scroll.pinEdges(to: view)
+        setContentScrollView(scroll, for: .top)
+        setContentScrollView(scroll, for: .bottom)
 
         let guide = UILayoutGuide()
         view.addLayoutGuide(guide)
@@ -305,7 +307,6 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         progressTrack.isAccessibilityElement = false
         view.addManaged(progressTrack)
         progressTrack.addManaged(progressFill)
-        progressFill.layer.anchorPoint = CGPoint(x: 0, y: 0.5)
         NSLayoutConstraint.activate([
             progressTrack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             progressTrack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -1109,6 +1110,15 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         return min(max((scroll.contentOffset.y - top) / (end - top), 0), 1)
     }
 
+    /// The progress line's fill grown from the leading edge to `fraction` of
+    /// `width`. Scaling keeps the centre fixed, so the fill is shifted back by
+    /// half of what it loses; a changed anchor point would fight Auto Layout.
+    static func progressTransform(fraction: CGFloat, width: CGFloat, rightToLeft: Bool) -> CGAffineTransform {
+        let scale = min(max(fraction, 0.0001), 1)
+        let shift = width * (1 - scale) / 2
+        return CGAffineTransform(translationX: rightToLeft ? shift : -shift, y: 0).scaledBy(x: scale, y: 1)
+    }
+
     /// Stretches the cover on a pull past the top, fills the progress line,
     /// and moves the title into the bar once the page's own title is gone.
     private func updateScrollEffects() {
@@ -1122,7 +1132,8 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
             coverHeight?.constant = base
         }
         let fraction = readFraction
-        progressFill.transform = CGAffineTransform(scaleX: max(fraction, 0.0001), y: 1)
+        progressFill.transform = Self.progressTransform(fraction: fraction, width: progressTrack.bounds.width,
+                                                        rightToLeft: view.effectiveUserInterfaceLayoutDirection == .rightToLeft)
         let titleGone = titleLabel.convert(titleLabel.bounds, to: view).maxY < view.safeAreaInsets.top
         let showProgress = article != nil && titleGone
         if (progressTrack.alpha > 0) != showProgress {

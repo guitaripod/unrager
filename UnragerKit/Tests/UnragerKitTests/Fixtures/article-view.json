@@ -1,0 +1,348 @@
+{
+ "tweet": {
+  "rest_id": "2110000000000077824",
+  "author": {
+   "rest_id": "1009",
+   "handle": "anyavoss",
+   "name": "Dr. Anya Voss",
+   "verified": true,
+   "followers": 204500,
+   "following": 312,
+   "avatar_url": "https://demo.unrager.example/assets/avatars/a09.jpg",
+   "followed_by_me": true,
+   "follows_me": true
+  },
+  "created_at": "2026-12-04T10:00:00Z",
+  "text": "I wrote the long version of the singing wine glass. Diagrams by @mirakoski.",
+  "reply_count": 48,
+  "retweet_count": 310,
+  "like_count": 4200,
+  "quote_count": 22,
+  "view_count": 96000,
+  "bookmark_count": 1900,
+  "favorited": false,
+  "retweeted": false,
+  "bookmarked": false,
+  "lang": "en",
+  "in_reply_to_tweet_id": null,
+  "quoted_tweet": null,
+  "media": [
+   {
+    "kind": {
+     "article": {
+      "article_id": "7700000000000000019",
+      "title": "How a wine glass learns to sing",
+      "preview_text": "Friction, resonance and the reason a little water changes the note."
+     }
+    },
+    "url": "https://demo.unrager.example/assets/photos/land_05.jpg",
+    "video_url": null,
+    "alt_text": null
+   }
+  ],
+  "url": "https://x.com/anyavoss/status/2110000000000077824",
+  "urls": []
+ },
+ "article": {
+  "id": "7700000000000000019",
+  "title": "How a wine glass learns to sing",
+  "preview_text": "Friction, resonance and the reason a little water changes the note.",
+  "cover": {
+   "url": "https://demo.unrager.example/assets/photos/land_05.jpg",
+   "width": 1600,
+   "height": 1067,
+   "is_gif": false
+  },
+  "published_at": 1796300000,
+  "word_count": 1240,
+  "reading_minutes": 6,
+  "blocks": [
+   {
+    "type": "paragraph",
+    "text": {
+     "text": "Run a wet finger around the rim of a wine glass and, after a second or two, it starts to sing. It feels like magic the first time. It is one of the cleanest demonstrations of resonance you can make at a dinner table.",
+     "spans": [
+      {
+       "offset": 0,
+       "length": 47,
+       "style": "italic"
+      }
+     ]
+    }
+   },
+   {
+    "type": "paragraph",
+    "text": {
+     "text": "This is the long version of a short thread I posted last week. It covers what your finger does, what the glass does back, and why the note moves when you pour.",
+     "spans": [
+      {
+       "offset": 28,
+       "length": 14,
+       "style": "link",
+       "url": "https://x.com/anyavoss"
+      }
+     ]
+    }
+   },
+   {
+    "type": "heading",
+    "level": 1,
+    "text": {
+     "text": "Stick, slip, repeat"
+    }
+   },
+   {
+    "type": "paragraph",
+    "text": {
+     "text": "A clean, wet fingertip doesn't glide smoothly over glass. It sticks for an instant, slips, and sticks again: a stick-slip motion, the same thing that makes a violin bow sing and a door hinge squeak.",
+     "spans": [
+      {
+       "offset": 111,
+       "length": 10,
+       "style": "bold"
+      }
+     ]
+    }
+   },
+   {
+    "type": "media",
+    "items": [
+     {
+      "url": "https://demo.unrager.example/assets/photos/sq_03.jpg",
+      "width": 1080,
+      "height": 1080,
+      "is_gif": false
+     }
+    ],
+    "caption": "Each catch of the finger is a tiny tap on the rim."
+   },
+   {
+    "type": "paragraph",
+    "text": {
+     "text": "Every catch is a small push on the rim. On its own, one push does almost nothing. But the glass has a favourite way to wobble, its natural frequency, and the pushes quickly fall into step with it.",
+     "spans": [
+      {
+       "offset": 131,
+       "length": 17,
+       "style": "bold"
+      }
+     ]
+    }
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "text": {
+     "text": "Why it gets loud"
+    }
+   },
+   {
+    "type": "list_item",
+    "ordered": false,
+    "depth": 0,
+    "number": 0,
+    "text": {
+     "text": "Each push arrives just as the rim swings back toward your finger."
+    }
+   },
+   {
+    "type": "list_item",
+    "ordered": false,
+    "depth": 0,
+    "number": 0,
+    "text": {
+     "text": "The pushes add energy every cycle instead of fighting it."
+    }
+   },
+   {
+    "type": "list_item",
+    "ordered": false,
+    "depth": 0,
+    "number": 0,
+    "text": {
+     "text": "The thin bowl radiates that motion as sound, like a bell."
+    }
+   },
+   {
+    "type": "quote",
+    "text": {
+     "text": "Resonance isn't about pushing hard. It is about pushing at the right moment, again and again."
+    }
+   },
+   {
+    "type": "post",
+    "tweet_id": "2110000000000081920",
+    "tweet": {
+     "rest_id": "2110000000000081920",
+     "author": {
+      "rest_id": "1009",
+      "handle": "anyavoss",
+      "name": "Dr. Anya Voss",
+      "verified": true,
+      "followers": 204500,
+      "following": 312,
+      "avatar_url": "https://demo.unrager.example/assets/avatars/a09.jpg",
+      "followed_by_me": true,
+      "follows_me": true
+     },
+     "created_at": "2026-12-03T10:00:00Z",
+     "text": "Why does a wine glass sing when you rub its rim? Friction makes the glass vibrate at its natural frequency — and the glass amplifies its own note. Resonance, up close.",
+     "reply_count": 21,
+     "retweet_count": 133,
+     "like_count": 2200,
+     "quote_count": 11,
+     "view_count": 41000,
+     "bookmark_count": 800,
+     "favorited": false,
+     "retweeted": false,
+     "bookmarked": false,
+     "lang": "en",
+     "in_reply_to_tweet_id": null,
+     "quoted_tweet": null,
+     "media": [
+      {
+       "kind": "photo",
+       "url": "https://demo.unrager.example/assets/photos/sq_03.jpg",
+       "video_url": null,
+       "alt_text": null,
+       "width": 1080,
+       "height": 1080
+      }
+     ],
+     "url": "https://x.com/anyavoss/status/2110000000000081920",
+     "urls": []
+    }
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "text": {
+     "text": "Pour a little, change the note"
+    }
+   },
+   {
+    "type": "paragraph",
+    "text": {
+     "text": "Add water and the note drops. The liquid moves with the wall of the glass, so the vibrating part is heavier, and a heavier thing wobbles more slowly."
+    }
+   },
+   {
+    "type": "table",
+    "header": [
+     "Fill",
+     "Note",
+     "Frequency"
+    ],
+    "rows": [
+     [
+      "Empty",
+      "A5",
+      "880 Hz"
+     ],
+     [
+      "A third",
+      "F5",
+      "698 Hz"
+     ],
+     [
+      "Half",
+      "D5",
+      "587 Hz"
+     ],
+     [
+      "Two thirds",
+      "A4",
+      "440 Hz"
+     ]
+    ]
+   },
+   {
+    "type": "paragraph",
+    "text": {
+     "text": "You can estimate the empty glass from the speed of sound in its wall and the size of the bowl:"
+    }
+   },
+   {
+    "type": "code",
+    "language": "python",
+    "code": "def ring(speed, circumference, mode=2):\n    return mode * speed / circumference\n\nprint(ring(5200, 23.6) / 1000, \"kHz\")"
+   },
+   {
+    "type": "list_item",
+    "ordered": true,
+    "depth": 0,
+    "number": 1,
+    "text": {
+     "text": "Wash your hands: oil stops the stick-slip."
+    }
+   },
+   {
+    "type": "list_item",
+    "ordered": true,
+    "depth": 0,
+    "number": 2,
+    "text": {
+     "text": "Wet one fingertip, not the whole hand."
+    }
+   },
+   {
+    "type": "list_item",
+    "ordered": true,
+    "depth": 0,
+    "number": 3,
+    "text": {
+     "text": "Press lightly and keep the speed steady."
+    }
+   },
+   {
+    "type": "divider"
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "text": {
+     "text": "Can a voice really break one?"
+    }
+   },
+   {
+    "type": "paragraph",
+    "text": {
+     "text": "Yes, but it takes a clear glass, a note held exactly at its frequency and a lot of volume. Most glasses in films were scored in advance. The physics is real; the ease is not.",
+     "spans": [
+      {
+       "offset": 0,
+       "length": 4,
+       "style": "bold"
+      },
+      {
+       "offset": 158,
+       "length": 15,
+       "style": "italic"
+      }
+     ]
+    }
+   },
+   {
+    "type": "media",
+    "items": [
+     {
+      "url": "https://pbs.twimg.com/thumb.jpg",
+      "width": 1280,
+      "height": 720,
+      "video_url": "https://video.twimg.com/mid.mp4",
+      "duration_ms": 4200,
+      "is_gif": false
+     }
+    ]
+   },
+   {
+    "type": "post",
+    "tweet_id": "4242"
+   },
+   {
+    "type": "code",
+    "code": "plain"
+   }
+  ]
+ }
+}

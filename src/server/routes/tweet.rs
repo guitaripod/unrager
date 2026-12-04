@@ -9,7 +9,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use serde::Deserialize;
 use std::sync::Arc;
-use unrager_model::{PostAnalytics, ThreadView, Tweet};
+use unrager_model::{ArticleView, PostAnalytics, ThreadView, Tweet};
 
 pub async fn single(
     State(state): State<Arc<AppState>>,
@@ -19,6 +19,17 @@ pub async fn single(
     state.hydrate_quotes(std::slice::from_mut(&mut tweet)).await;
     state.remember([&tweet]);
     Ok(Json(tweet))
+}
+
+/// The X Article carried by a post, read in full: its blocks, pictures and
+/// embedded posts. 404 when the post carries no article.
+pub async fn article(
+    State(state): State<Arc<AppState>>,
+    Path(tweet_id): Path<String>,
+) -> std::result::Result<Json<ArticleView>, ApiError> {
+    Ok(Json(
+        crate::server::articles::article(&state, &tweet_id).await?,
+    ))
 }
 
 /// X's own analytics for one of the signed-in account's posts: impressions,

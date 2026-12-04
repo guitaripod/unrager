@@ -260,6 +260,13 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             key = w.tweet_by_id(m.group(1))
             return self.send_json(self.with_posted_replies(w.thread(key))) if key else self.send_error_json(404, "not_found", "no such post")
+        m = re.fullmatch(r"/api/article/(\d+)", path)
+        if m:
+            key = w.tweet_by_id(m.group(1))
+            body = w.article(key) if key else None
+            return self.send_json(body) if body else self.send_error_json(404, "not_found", "this post carries no article")
+        if path == "/api/sse/article-summary":
+            return self.tokens(dw.ARTICLE_SUMMARY)
         m = re.fullmatch(r"/api/profile/(\w+)", path)
         if m:
             handle = m.group(1).lower()

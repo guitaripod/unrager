@@ -74,6 +74,24 @@ pub fn translate_system_prompt() -> &'static str {
     "Translate the following tweet to English. Preserve meaning and tone. Output only the translation, no preamble."
 }
 
+pub fn article_summary_system_prompt() -> &'static str {
+    "Summarize the following article for someone deciding whether to read it. Write 3 to 6 short bullet points, each starting with \"- \", covering the main claims and conclusions in the order the article makes them. Use the article's own language. No preamble, no closing line, no opinions of your own."
+}
+
+/// `text` cut to at most `max` bytes at the last paragraph break before the
+/// limit (or the last character boundary when there is none).
+pub fn cut_at_paragraph(text: &str, max: usize) -> &str {
+    if text.len() <= max {
+        return text;
+    }
+    let mut end = max;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let head = &text[..end];
+    head.rfind("\n\n").map_or(head, |at| &head[..at])
+}
+
 pub fn brief_system_prompt() -> &'static str {
     "You are summarizing a Twitter account. Read the tweets below and write a 2-3 sentence third-person description of what this person tweets about. Concrete, not flattering, not editorial."
 }
@@ -91,4 +109,24 @@ pub fn tweets_as_brief_context(tweets: &[Tweet]) -> String {
         out.push('\n');
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cut_at_paragraph;
+
+    #[test]
+    fn cut_keeps_short_text_whole() {
+        assert_eq!(cut_at_paragraph("one\n\ntwo", 100), "one\n\ntwo");
+    }
+
+    #[test]
+    fn cut_ends_at_the_last_paragraph_break() {
+        assert_eq!(cut_at_paragraph("one\n\ntwo\n\nthree", 12), "one\n\ntwo");
+    }
+
+    #[test]
+    fn cut_without_a_break_stops_on_a_char_boundary() {
+        assert_eq!(cut_at_paragraph("ééé", 3), "é");
+    }
 }

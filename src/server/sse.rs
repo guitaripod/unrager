@@ -280,6 +280,34 @@ pub async fn translate_stream(
     ))
 }
 
+/// Characters of an article handed to the model for a summary; longer
+/// articles are cut at a paragraph so the prompt fits small local models.
+const ARTICLE_SUMMARY_CHARS: usize = 24_000;
+
+/// A short summary of the X Article carried by post `tweet_id`, streamed
+/// token by token from the quick model.
+pub async fn article_summary_stream(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<TranslateQuery>,
+) -> std::result::Result<Sse<impl Stream<Item = std::result::Result<Event, Infallible>>>, ApiError>
+{
+    let view = crate::server::articles::article(&state, &q.tweet_id).await?;
+    let cfg = state.filter_config.lock().await.clone();
+    let text = crate::parse::article::plain_text(&view.article);
+    let user = format!(
+        "Author: @{} ({})\n\n{}",
+        view.tweet.author.handle,
+        view.tweet.author.name,
+        llm::cut_at_paragraph(&text, ARTICLE_SUMMARY_CHARS)
+    );
+    Ok(stream_tokens(
+        cfg.llm.for_quick(),
+        llm::article_summary_system_prompt().to_string(),
+        user,
+        "article-summary",
+    ))
+}
+
 fn stream_tokens(
     llm: LlmConfig,
     system: String,

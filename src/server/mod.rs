@@ -1,3 +1,4 @@
+pub mod articles;
 pub mod error;
 pub mod llm;
 pub mod notif_sync;
@@ -348,6 +349,7 @@ fn app_routes() -> Router<Arc<AppState>> {
         .route("/insights", post(routes::insights::batch))
         .route("/flags", post(routes::flags::flags))
         .route("/thread/{id}", get(routes::tweet::thread))
+        .route("/article/{tweet_id}", get(routes::tweet::article))
         .route("/about/{rest_id}", get(routes::about::about))
         .route("/profile/{handle}", get(routes::profile::profile))
         .route("/likers/{tweet_id}", get(routes::profile::likers))
@@ -401,6 +403,7 @@ fn app_routes() -> Router<Arc<AppState>> {
         )
         .route("/sse/brief", get(sse::brief_stream))
         .route("/sse/translate", get(sse::translate_stream))
+        .route("/sse/article-summary", get(sse::article_summary_stream))
 }
 
 async fn fallback(uri: Uri) -> impl IntoResponse {

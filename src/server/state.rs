@@ -103,6 +103,8 @@ pub struct AppState {
     /// them (its filter verdict, ask, translate) is answered without another
     /// throttled GraphQL round trip to X.
     pub recent_tweets: std::sync::Mutex<lru::LruCache<String, Tweet>>,
+    /// X Articles recently read in full.
+    pub articles: crate::server::articles::ArticleCache,
     /// The posts quoted two layers down, which X names but doesn't send.
     quotes: QuoteHydrator,
     /// Lowercased handle → (numeric id, when it was looked up).
@@ -201,6 +203,7 @@ impl AppState {
             insight_fetches: tokio::sync::Semaphore::new(INSIGHT_FETCHES),
             followers_op_dead_since: std::sync::Mutex::new(None),
             recent_tweets: std::sync::Mutex::new(lru::LruCache::new(RECENT_TWEETS)),
+            articles: Default::default(),
             quotes: QuoteHydrator::new(),
             user_ids: std::sync::Mutex::new(lru::LruCache::new(USER_IDS)),
             viewer: std::sync::Mutex::new(None),
@@ -441,7 +444,7 @@ pub async fn fetch_tweet(gql: &GqlClient, id: &str) -> Result<Tweet> {
 /// Why X won't show a post, read from a `TweetResultByRestId` answer: no
 /// result at all (deleted, or never existed), a tombstone, or
 /// `TweetUnavailable` with its reason. `None` for a post X does show.
-fn tweet_unavailability(response: &Value) -> Option<Error> {
+pub(crate) fn tweet_unavailability(response: &Value) -> Option<Error> {
     let wrapper = response.pointer("/data/tweetResult")?;
     let Some(result) = wrapper.get("result") else {
         return Some(Error::NotFound("post not found or deleted".into()));

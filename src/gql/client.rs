@@ -218,11 +218,25 @@ impl GqlClient {
     }
 
     pub async fn get(&self, op: Operation, variables: &Value, features: &Value) -> Result<Value> {
-        self.call(Method::Get, op, variables, features, false).await
+        self.call(Method::Get, op, variables, features, None, false)
+            .await
+    }
+
+    /// A GET that also sends `fieldToggles`, the switches X reads for fields
+    /// left out by default, such as an article's full rich content.
+    pub async fn get_with_toggles(
+        &self,
+        op: Operation,
+        variables: &Value,
+        features: &Value,
+        toggles: &Value,
+    ) -> Result<Value> {
+        self.call(Method::Get, op, variables, features, Some(toggles), false)
+            .await
     }
 
     pub async fn post(&self, op: Operation, variables: &Value, features: &Value) -> Result<Value> {
-        self.call(Method::Post, op, variables, features, false)
+        self.call(Method::Post, op, variables, features, None, false)
             .await
     }
 
@@ -234,7 +248,8 @@ impl GqlClient {
         variables: &Value,
         features: &Value,
     ) -> Result<Value> {
-        self.call(Method::Post, op, variables, features, true).await
+        self.call(Method::Post, op, variables, features, None, true)
+            .await
     }
 
     /// Form-encoded POST to a legacy `x.com/i/api/1.1` REST endpoint (e.g.
@@ -353,14 +368,17 @@ impl GqlClient {
         op: Operation,
         variables: &Value,
         features: &Value,
+        toggles: Option<&Value>,
         background: bool,
     ) -> Result<Value> {
         self.ensure_online()?;
+        let request = Request {
+            variables,
+            features,
+            toggles,
+        };
         let qid_used = self.lookup_qid(op).map(|q| q.id);
-        match self
-            .call_once(&method, op, variables, features, background)
-            .await
-        {
+        match self.call_once(&method, op, request, background).await {
             Ok(v) => Ok(v),
             Err(signed) if needs_query_id_refresh(&signed.error) => {
                 tracing::warn!(
@@ -369,7 +387,7 @@ impl GqlClient {
                     signed.error
                 );
                 if self.try_refresh_query_ids(op, qid_used.as_deref()).await {
-                    self.call_once(&method, op, variables, features, background)
+                    self.call_once(&method, op, request, background)
                         .await
                         .map_err(|retry| retry.error)
                 } else {
@@ -383,7 +401,7 @@ impl GqlClient {
                     signed.error
                 );
                 if self.try_refresh_session(signed.generation).await {
-                    self.call_once(&method, op, variables, features, background)
+                    self.call_once(&method, op, request, background)
                         .await
                         .map_err(|retry| retry.error)
                 } else {
@@ -398,12 +416,11 @@ impl GqlClient {
         &self,
         method: &Method,
         op: Operation,
-        variables: &Value,
-        features: &Value,
+        request: Request<'_>,
         background: bool,
     ) -> std::result::Result<Value, SignedError> {
         let (session, generation) = self.session_snapshot();
-        self.call_signed(&session, method, op, variables, features, background)
+        self.call_signed(&session, method, op, request, background)
             .await
             .map_err(|error| SignedError { error, generation })
     }
@@ -413,10 +430,14 @@ impl GqlClient {
         session: &XSession,
         method: &Method,
         op: Operation,
-        variables: &Value,
-        features: &Value,
+        request: Request<'_>,
         background: bool,
     ) -> Result<Value> {
+        let Request {
+            variables,
+            features,
+            toggles,
+        } = request;
         if let Some(remaining) = self.precheck_cooldown(op, background) {
             return Err(Error::RateLimited {
                 remaining_secs: remaining.as_secs().max(1),
@@ -450,10 +471,14 @@ impl GqlClient {
             Method::Get => {
                 let vars_json = serde_json::to_string(variables)?;
                 let features_json = serde_json::to_string(features)?;
-                let query = [
+                let toggles_json = toggles.map(serde_json::to_string).transpose()?;
+                let mut query = vec![
                     ("variables", vars_json.as_str()),
                     ("features", features_json.as_str()),
                 ];
+                if let Some(toggles_json) = toggles_json.as_deref() {
+                    query.push(("fieldToggles", toggles_json));
+                }
                 self.http
                     .get(&url)
                     .headers(self.headers(session, method_str, &path)?)
@@ -1254,6 +1279,14 @@ fn truncate(s: &str, max_bytes: usize) -> String {
         end -= 1;
     }
     format!("{}…", &s[..end])
+}
+
+/// What one GraphQL call sends besides its operation.
+#[derive(Clone, Copy)]
+struct Request<'a> {
+    variables: &'a Value,
+    features: &'a Value,
+    toggles: Option<&'a Value>,
 }
 
 #[cfg(test)]

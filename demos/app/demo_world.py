@@ -116,6 +116,8 @@ POSTS = [
      ("video", "v_land_01"), (30, 144, 2900, 6, 51000, 380), {}),
     ("f18", "mirakoski", 820, "A good empty state is a tiny piece of writing. Spent today rewriting ours.",
      ("photos", ["shot_02"]), (22, 40, 1100, 5, 17000, 290), {}),
+    ("f19", "anyavoss", 140, "I wrote the long version of the singing wine glass. Diagrams by @mirakoski.",
+     ("article", "glass"), (48, 310, 4200, 22, 96000, 1900), {}),
     ("a1", "anyavoss", 700, "Why does a wine glass sing when you rub its rim? Friction makes the glass vibrate at its natural frequency — and the glass amplifies its own note. Resonance, up close.",
      ("photos", ["sq_03"]), (21, 133, 2200, 11, 41000, 800), {"hidden_from_feed": True}),
     ("o1", "noralind", 300, "Tried the new tab bar minimize on a real device and it's lovely. The small details really are the whole thing.",
@@ -159,6 +161,60 @@ POSTS = [
 ]
 
 REPOSTS = {"f2": "kitwren", "f14": "noralind"}
+
+ARTICLE_SUMMARY = (
+    "- Rubbing a wet rim is stick-slip friction: thousands of tiny catches a second.\n"
+    "- Each catch nudges the glass at its natural frequency, so the bowl rings like a bell.\n"
+    "- Less wine means a lighter bowl and a higher note; more wine lowers it.\n"
+    "- Thin, unleaded crystal rings longest because it loses the least energy per cycle.\n"
+    "- The same resonance lets a held note shatter a glass, which is rarer than films suggest."
+)
+
+ARTICLES = {
+    "glass": {
+        "id": "7700000000000000019",
+        "title": "How a wine glass learns to sing",
+        "preview_text": "Friction, resonance and the reason a little water changes the note.",
+        "cover": ("photos", "land_05", 1600, 1067),
+        "minutes": 6,
+        "words": 1240,
+        "blocks": [
+            ("p", "Run a wet finger around the rim of a wine glass and, after a second or two, it starts to sing. "
+                  "It feels like magic the first time. It is one of the cleanest demonstrations of resonance you can make at a dinner table.",
+             [("Run a wet finger around the rim of a wine glass", "italic")]),
+            ("p", "This is the long version of a short thread I posted last week. It covers what your finger does, "
+                  "what the glass does back, and why the note moves when you pour.", [("a short thread", "link", "https://x.com/anyavoss")]),
+            ("h", 1, "Stick, slip, repeat"),
+            ("p", "A clean, wet fingertip doesn't glide smoothly over glass. It sticks for an instant, slips, and sticks again: "
+                  "a stick-slip motion, the same thing that makes a violin bow sing and a door hinge squeak.",
+             [("stick-slip", "bold")]),
+            ("media", [("photos", "sq_03", 1080, 1080)], "Each catch of the finger is a tiny tap on the rim."),
+            ("p", "Every catch is a small push on the rim. On its own, one push does almost nothing. But the glass has a favourite way to wobble, "
+                  "its natural frequency, and the pushes quickly fall into step with it.", [("natural frequency", "bold")]),
+            ("h", 2, "Why it gets loud"),
+            ("ul", "Each push arrives just as the rim swings back toward your finger."),
+            ("ul", "The pushes add energy every cycle instead of fighting it."),
+            ("ul", "The thin bowl radiates that motion as sound, like a bell."),
+            ("quote", "Resonance isn't about pushing hard. It is about pushing at the right moment, again and again."),
+            ("post", "a1"),
+            ("h", 2, "Pour a little, change the note"),
+            ("p", "Add water and the note drops. The liquid moves with the wall of the glass, so the vibrating part is heavier, "
+                  "and a heavier thing wobbles more slowly.", []),
+            ("table", ["Fill", "Note", "Frequency"],
+             [["Empty", "A5", "880 Hz"], ["A third", "F5", "698 Hz"], ["Half", "D5", "587 Hz"], ["Two thirds", "A4", "440 Hz"]]),
+            ("p", "You can estimate the empty glass from the speed of sound in its wall and the size of the bowl:", []),
+            ("code", "python", "def ring(speed, circumference, mode=2):\n    return mode * speed / circumference\n\nprint(ring(5200, 23.6) / 1000, \"kHz\")"),
+            ("ol", "Wash your hands: oil stops the stick-slip."),
+            ("ol", "Wet one fingertip, not the whole hand."),
+            ("ol", "Press lightly and keep the speed steady."),
+            ("divider",),
+            ("h", 2, "Can a voice really break one?"),
+            ("p", "Yes, but it takes a clear glass, a note held exactly at its frequency and a lot of volume. "
+                  "Most glasses in films were scored in advance. The physics is real; the ease is not.",
+             [("Yes,", "bold"), ("the ease is not", "italic")]),
+        ],
+    }
+}
 
 TRANSLATIONS = {"f15": "Today the sea was so calm it looked like a mirror. I kept watching until the sun disappeared."}
 
@@ -384,6 +440,10 @@ class World:
                      "video_url": self.asset("videos", value, "mp4"), "alt_text": None, "width": w, "height": h}]
         if kind == "space":
             return [{"kind": {"space": {"space_id": value}}, "url": "", "video_url": None, "alt_text": None}]
+        if kind == "article":
+            art = ARTICLES[value]
+            return [{"kind": {"article": {"article_id": art["id"], "title": art["title"], "preview_text": art["preview_text"]}},
+                     "url": self.asset(art["cover"][0], art["cover"][1]), "video_url": None, "alt_text": None}]
         if kind == "card":
             return [{"kind": {"link_card": {"title": value["title"], "description": value["description"],
                                             "domain": value["domain"], "target_url": value["target"]}},
@@ -436,6 +496,55 @@ class World:
 
     def quotes_of(self, key: str) -> list[dict]:
         return [self.tweet(p[0]) for p in POSTS if p[6].get("quote") == key]
+
+    def article(self, key: str):
+        """The article a post carries, in the shape `GET /api/article/{id}` answers, or None."""
+        spec = next(p for p in POSTS if p[0] == key)
+        if not spec[4] or spec[4][0] != "article":
+            return None
+        art = ARTICLES[spec[4][1]]
+
+        def text(body, spans=()):
+            out = []
+            for span in spans:
+                start = body.index(span[0])
+                entry = {"offset": len(body[:start].encode("utf-16-le")) // 2,
+                         "length": len(span[0].encode("utf-16-le")) // 2, "style": span[1]}
+                if span[1] == "link":
+                    entry["url"] = span[2]
+                out.append(entry)
+            return {"text": body, "spans": out}
+
+        def media(kind, name, w, h):
+            return {"url": self.asset(kind, name), "width": w, "height": h, "is_gif": False}
+
+        blocks, numbering = [], 0
+        for b in art["blocks"]:
+            tag = b[0]
+            numbering = numbering + 1 if tag == "ol" else 0
+            if tag == "p":
+                blocks.append({"type": "paragraph", "text": text(b[1], b[2])})
+            elif tag == "h":
+                blocks.append({"type": "heading", "level": b[1], "text": text(b[2])})
+            elif tag == "quote":
+                blocks.append({"type": "quote", "text": text(b[1])})
+            elif tag in ("ul", "ol"):
+                blocks.append({"type": "list_item", "ordered": tag == "ol", "depth": 0,
+                               "number": numbering, "text": text(b[1])})
+            elif tag == "media":
+                blocks.append({"type": "media", "items": [media(*m) for m in b[1]], "caption": b[2]})
+            elif tag == "post":
+                blocks.append({"type": "post", "tweet_id": self.ids[b[1]], "tweet": self.tweet(b[1])})
+            elif tag == "table":
+                blocks.append({"type": "table", "header": b[1], "rows": b[2]})
+            elif tag == "code":
+                blocks.append({"type": "code", "language": b[1], "code": b[2]})
+            elif tag == "divider":
+                blocks.append({"type": "divider"})
+        return {"tweet": self.tweet(key), "article": {
+            "id": art["id"], "title": art["title"], "preview_text": art["preview_text"],
+            "cover": media(*art["cover"]), "published_at": int(time.time()) - spec[2] * 60,
+            "word_count": art["words"], "reading_minutes": art["minutes"], "blocks": blocks}}
 
     def tweet_by_id(self, rest_id: str):
         for key, rid in self.ids.items():

@@ -26,6 +26,19 @@ pub fn tweet_by_rest_id_variables(tweet_id: &str) -> Value {
     })
 }
 
+/// The `fieldToggles` that make `TweetResultByRestId` include an article's
+/// full body (`content_state`) and its pictures, as X's own reader asks.
+pub fn article_field_toggles() -> Value {
+    json!({
+        "withArticleRichContentState": true,
+        "withArticlePlainText": false,
+        "withArticleSummaryText": false,
+        "withArticleVoiceOver": false,
+        "withGrokAnalyze": false,
+        "withDisallowedReplyControls": false
+    })
+}
+
 /// The metrics X's own "Post engagements" view asks for. The web client also
 /// asks for `UniqueImpressions`, which X answers for Premium accounts only,
 /// and asking for it drops every other total from the answer.

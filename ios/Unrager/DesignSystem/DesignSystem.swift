@@ -120,6 +120,9 @@ enum DesignSystem {
     /// A list that carries the window itself — notifications, settings — on a
     /// wide iPad, where a centred stripe would waste the third column.
     static let padWideWidth: CGFloat = 1120
+    /// The article reader's column on iPad: a comfortable line of prose at
+    /// the reader's default size, the cover and pictures as wide as it.
+    static let readerWidth: CGFloat = 720
 
     enum Spacing {
         static let xxs: CGFloat = 2

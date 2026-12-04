@@ -100,6 +100,8 @@ final class SearchViewController: FeedViewController {
             navigationController?.pushViewController(ThreadViewController(tweetID: id), animated: true)
         case .profile(let handle):
             navigationController?.pushViewController(ProfileViewController(handle: handle), animated: true)
+        case .article(let tweetID):
+            navigationController?.pushViewController(ArticleViewController(tweetID: tweetID), animated: true)
         case .web:
             return false
         }

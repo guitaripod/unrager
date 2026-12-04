@@ -99,6 +99,11 @@ public final class APIClient: Sendable {
         try await get("api/tweet/\(pathSegment(id))", as: Tweet.self)
     }
 
+    /// The X Article carried by post `tweetID`, read in full.
+    public func article(tweetID: String) async throws -> ArticleView {
+        try await get("api/article/\(pathSegment(tweetID))", as: ArticleView.self)
+    }
+
     public func thread(id: String, cursor: String? = nil) async throws -> ThreadView {
         var query: [URLQueryItem] = []
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
@@ -288,6 +293,14 @@ public final class APIClient: Sendable {
     public func briefStream(handle: String) -> AsyncThrowingStream<TokenEvent, Error> {
         sseStream("api/sse/brief",
                   query: [URLQueryItem(name: "handle", value: handle)],
+                  as: TokenEvent.self, failure: { $0.error }, isTerminal: { $0.done })
+    }
+
+    /// A few bullet points summing up the article carried by post `tweetID`,
+    /// streamed from the server's quick model.
+    public func articleSummaryStream(tweetID: String) -> AsyncThrowingStream<TokenEvent, Error> {
+        sseStream("api/sse/article-summary",
+                  query: [URLQueryItem(name: "tweet_id", value: tweetID)],
                   as: TokenEvent.self, failure: { $0.error }, isTerminal: { $0.done })
     }
 

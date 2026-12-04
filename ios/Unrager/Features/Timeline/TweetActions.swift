@@ -101,6 +101,8 @@ extension TweetActionHandling {
             navigationController?.pushViewController(ThreadViewController(tweetID: id), animated: true)
         case let .profile(handle):
             navigationController?.pushViewController(ProfileViewController(handle: handle), animated: true)
+        case let .article(tweetID):
+            navigationController?.pushViewController(ArticleViewController(tweetID: tweetID), animated: true)
         case let .web(target):
             guard ["http", "https"].contains(target.scheme?.lowercased() ?? "") else {
                 UIApplication.shared.open(target)

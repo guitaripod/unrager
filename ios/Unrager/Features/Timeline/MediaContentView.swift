@@ -98,10 +98,12 @@ final class MediaContentView: UIView {
                      target: URL(string: target).flatMap { $0.host == nil ? nil : $0 },
                      contentWidth: contentWidth, imagesEnabled: imagesEnabled)
         case .article(_, let title, let preview):
-            showCard(.init(domain: "x.com", title: title, detail: preview,
+            ArticleViewController.rememberPreview(tweet)
+            showCard(.init(domain: "Article", title: title, detail: preview,
                            coverURL: imagesEnabled ? URL(string: rich.url) : nil,
                            isLive: false, isPlayable: false),
-                     target: URL(string: tweet.url), contentWidth: contentWidth, imagesEnabled: imagesEnabled)
+                     target: ArticleViewController.articleURL(for: tweet),
+                     contentWidth: contentWidth, imagesEnabled: imagesEnabled)
         case .broadcast(let broadcastID, let title, let broadcaster, let isLive):
             showCard(.init(domain: broadcaster, title: title, detail: isLive ? nil : "Broadcast",
                            coverURL: imagesEnabled ? URL(string: rich.url) : nil,

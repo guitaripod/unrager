@@ -4,6 +4,8 @@ import Foundation
 /// anywhere else on the web.
 enum XLink: Equatable {
     case post(id: String)
+    /// An X Article, addressed by the post that carries it.
+    case article(tweetID: String)
     case profile(handle: String)
     case web(URL)
 
@@ -28,6 +30,10 @@ enum XLink: Equatable {
               let host = url.host?.lowercased(), hosts.contains(host) else { return .web(url) }
         let segments = url.path.split(separator: "/").map(String.init)
         if let id = postID(in: segments) { return .post(id: id) }
+        if segments.count >= 3, isHandle(segments[0]), segments[0].lowercased() != "i",
+           segments[1].lowercased() == "article", isNumericID(segments[2]) {
+            return .article(tweetID: segments[2])
+        }
         if segments.count == 1, isHandle(segments[0]), !reservedPaths.contains(segments[0].lowercased()) {
             return .profile(handle: segments[0])
         }
@@ -79,6 +85,11 @@ enum XLink: Equatable {
         let id = segments[statusIndex + 1]
         guard !id.isEmpty, id.count <= 20, id.allSatisfy(\.isASCIIDigit) else { return nil }
         return id
+    }
+
+    /// A post id: 1 to 20 ASCII digits.
+    private static func isNumericID(_ text: String) -> Bool {
+        (1...20).contains(text.count) && text.allSatisfy(\.isASCIIDigit)
     }
 
     /// X's handle rule: 1 to 15 letters, digits or underscores.

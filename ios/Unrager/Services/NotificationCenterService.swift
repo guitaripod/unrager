@@ -407,8 +407,11 @@ final class NotificationCenterService: NSObject {
 
     // MARK: - Background refresh
 
+    /// The handler runs on the main queue: it is formed on the main actor, and
+    /// on a background queue Swift's isolation check stopped the app the moment
+    /// iOS woke it for a refresh.
     private func registerBackgroundTask() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.backgroundTaskID, using: nil) { [weak self] task in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.backgroundTaskID, using: .main) { [weak self] task in
             guard let refresh = task as? BGAppRefreshTask else { task.setTaskCompleted(success: false); return }
             Task { @MainActor in self?.runBackgroundRefresh(refresh) }
         }
@@ -432,6 +435,8 @@ final class NotificationCenterService: NSObject {
     /// report task success from whether the fetch actually completed — no blind
     /// sleep, no baseline reset that would swallow the diff. Re-arms the next
     /// refresh. Deliberately minimal — a best-effort top-up, not a guarantee.
+    /// The expiration handler is `@Sendable`, belonging to no actor, since iOS
+    /// may call it from any queue.
     private func runBackgroundRefresh(_ task: BGAppRefreshTask) {
         NotificationPrefs.lastBackgroundRefreshAt = Date()
         scheduleBackgroundRefresh()
@@ -440,7 +445,7 @@ final class NotificationCenterService: NSObject {
             if fetched { bannerNewSinceSeenMarker() }
             task.setTaskCompleted(success: fetched)
         }
-        task.expirationHandler = { work.cancel() }
+        task.expirationHandler = { @Sendable in work.cancel() }
     }
 
     /// Banners for everything on the freshly-polled page that is newer than the

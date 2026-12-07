@@ -1301,8 +1301,9 @@ class FeedViewController: UIViewController, TweetActionHandling {
     }
 
     /// Centres the pill in the navigation bar when the bar has no title of its
-    /// own and the pill clears the bar's leading control by the same margin on
-    /// both sides; otherwise (a titled screen, a large text size, the longer
+    /// own and the pill clears the bar's leading controls (the sidebar button
+    /// and Home's title menu after it) by the same margin on both sides;
+    /// otherwise (a titled screen, a large text size, the longer
     /// failure note) it hangs just under the bar, over the top of the list.
     private func placeFreshnessPill() {
         freshnessUnderBar.isActive = false
@@ -1310,7 +1311,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
         view.layoutIfNeeded()
         let titled = !(navigationItem.title ?? "").isEmpty || navigationItem.titleView != nil
         var leadingEdge = view.safeAreaInsets.left + DesignSystem.Spacing.l
-        if let control = navigationItem.leftBarButtonItem?.customView, control.window != nil {
+        if let control = navigationItem.leftBarButtonItems?.last(where: { $0.customView != nil })?.customView, control.window != nil {
             leadingEdge = control.convert(control.bounds, to: view).maxX + DesignSystem.Spacing.s
         }
         let room = view.bounds.width - 2 * leadingEdge

@@ -107,7 +107,7 @@ xcodebuild -project Unrager.xcodeproj -scheme Unrager \
   -derivedDataPath build-device \
   CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" \
   "CODE_SIGN_IDENTITY=$IDENTITY" \
-  PROVISIONING_PROFILE_SPECIFIER="$PROFILE" \
+  UNRAGER_PROVISIONING_PROFILE="$PROFILE" \
   MARKETING_VERSION="$VERSION" \
   UNRAGER_DEFAULT_SERVER="$SERVER" \
   build | tail -1

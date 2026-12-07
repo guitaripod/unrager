@@ -104,8 +104,10 @@ enum TabItem: String, CaseIterable, Sendable {
         return nav
     }
 
+    /// The tab's first screen, unwrapped: the sidebar pushes it onto another
+    /// tab's stack when the bar does not carry it.
     @MainActor
-    private func makeRoot() -> UIViewController {
+    func makeRoot() -> UIViewController {
         switch self {
         case .home: return HomeViewController()
         case .search: return SearchViewController()
@@ -114,6 +116,43 @@ enum TabItem: String, CaseIterable, Sendable {
         case .bookmarks: return BookmarksViewController()
         case .myProfile: return MyProfileViewController()
         case .settings: return SettingsViewController()
+        }
+    }
+}
+
+/// The pages Settings opens from its list that the sidebars list too: the
+/// iPad's rail under Settings and the iPhone's sidebar in a section of its own.
+enum SettingsPage: String, CaseIterable, Sendable {
+    case filter
+    case notifications
+    case tabs
+    case changelog
+
+    var title: String {
+        switch self {
+        case .filter: return "Rage filter"
+        case .notifications: return "Notifications"
+        case .tabs: return "Edit tabs"
+        case .changelog: return "What's new"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .filter: return "line.3.horizontal.decrease.circle"
+        case .notifications: return "bell"
+        case .tabs: return "square.grid.2x2"
+        case .changelog: return "sparkles"
+        }
+    }
+
+    @MainActor
+    func makeViewController() -> UIViewController {
+        switch self {
+        case .filter: return FilterSettingsViewController()
+        case .notifications: return NotificationSettingsViewController()
+        case .tabs: return EditTabsViewController()
+        case .changelog: return ChangelogViewController()
         }
     }
 }

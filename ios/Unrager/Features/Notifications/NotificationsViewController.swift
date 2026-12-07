@@ -94,8 +94,11 @@ final class NotificationsViewController: UIViewController {
     /// The lens the list is showing, for the sidebar to mark.
     var currentCategory: NotificationCategory { category }
 
-    /// Opens one of the notification lenses, for the sidebar's own rows.
+    /// Opens one of the notification lenses, for the sidebars' own rows. The
+    /// iPhone's can choose one before the tab has ever been shown, so the
+    /// screen loads first.
     func selectCategory(_ newCategory: NotificationCategory) {
+        loadViewIfNeeded()
         setCategory(newCategory)
     }
 
@@ -376,6 +379,10 @@ final class NotificationsViewController: UIViewController {
         people.image = DesignSystem.icon(isLikes ? "heart.fill" : "person.2.fill", pointSize: 18)
         people.backgroundColor = isLikes ? DesignSystem.Color.like : DesignSystem.Color.accent
         return UISwipeActionsConfiguration(actions: [people])
+    }
+
+    func swipesRight(at indexPath: IndexPath) -> Bool {
+        leadingSwipe(at: indexPath) != nil
     }
 
     /// A leading swipe that reads one unread row and, on a reply, mention or
@@ -1077,3 +1084,5 @@ extension NotificationsViewController {
     }
 }
 #endif
+
+extension NotificationsViewController: RightSwipeRows {}

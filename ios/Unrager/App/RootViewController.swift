@@ -19,6 +19,8 @@ final class RootViewController: UIViewController {
 
     private var phoneChrome: PhoneTabsController?
     private var padChrome: PadTabsController?
+    /// The iPad's rail, on the phone: a panel a swipe from the left pulls over a tab's first screen.
+    private var phoneSidebar: PhoneSidebar?
     /// Timestamp of the last re-tap on the active Home tab; a second re-tap
     /// within the window is treated as a double-tap and toggles For You ↔
     /// Following.
@@ -31,6 +33,11 @@ final class RootViewController: UIViewController {
         rebuildTabs()
         NotificationCenter.default.addObserver(
             self, selector: #selector(serverChanged), name: AppSettings.serverURLDidChange, object: nil)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        phoneSidebar?.warm()
     }
 
     // MARK: - Tabs
@@ -54,6 +61,7 @@ final class RootViewController: UIViewController {
         get { currentIndex }
         set {
             guard newValue != currentIndex, stacks.indices.contains(newValue) else { return }
+            phoneSidebar?.sidebar.leave()
             currentIndex = newValue
             phoneChrome?.selectedIndex = newValue
             padChrome?.select(newValue)
@@ -89,6 +97,9 @@ final class RootViewController: UIViewController {
             chrome.view.pinEdges(to: view)
             chrome.didMove(toParent: self)
             phoneChrome = chrome
+            let sidebar = PhoneSidebar(root: self)
+            sidebar.install()
+            phoneSidebar = sidebar
         }
     }
 
@@ -128,6 +139,7 @@ final class RootViewController: UIViewController {
         installStacks()
         AppMenu.rebuild()
         refreshWindowTitle()
+        phoneSidebar?.reload()
     }
 
     private func chromeChose(_ index: Int) {
@@ -156,6 +168,40 @@ final class RootViewController: UIViewController {
         } else {
             lastHomeReselect = now
         }
+    }
+
+    // MARK: - Routing by place
+
+    /// The tabs the bar carries, in its order.
+    var tabs: [TabItem] { selectedTabs }
+
+    /// The navigation stack of `tab`, when the bar carries it.
+    func stack(of tab: TabItem) -> UINavigationController? {
+        guard let index = selectedTabs.firstIndex(of: tab) else { return nil }
+        return stacks[index] as? UINavigationController
+    }
+
+    /// Brings `tab`'s first screen in front: its own tab, as it was left, when
+    /// the bar carries it, else pushed onto the stack in front, the way a banner
+    /// opens Notifications without its tab. Answers that screen.
+    @discardableResult
+    func show(_ tab: TabItem) -> UIViewController? {
+        if let index = selectedTabs.firstIndex(of: tab) {
+            selectedIndex = index
+            return stack(of: tab)?.viewControllers.first
+        }
+        let screen = tab.makeRoot()
+        screen.title = tab.title
+        (selectedViewController as? UINavigationController)?.pushViewController(screen, animated: true)
+        return screen
+    }
+
+    /// Settings, which the bar always carries, at its list with `page` pushed over it.
+    func openSettings(_ page: SettingsPage?) {
+        guard let index = selectedTabs.firstIndex(of: .settings), let stack = stack(of: .settings) else { return }
+        selectedIndex = index
+        stack.popToRootViewController(animated: false)
+        if let page { stack.pushViewController(page.makeViewController(), animated: true) }
     }
 
     // MARK: - Hardware keyboard and menu bar
@@ -190,6 +236,7 @@ final class RootViewController: UIViewController {
 
     private func presentCompose(opensPhotoPicker: Bool = false) {
         guard presentedViewController == nil else { return }
+        phoneSidebar?.sidebar.leave()
         let compose = ComposeViewController(mode: .new, opensPhotoPicker: opensPhotoPicker)
         present(UINavigationController.sheet(rootViewController: compose), animated: true)
     }
@@ -289,6 +336,7 @@ final class RootViewController: UIViewController {
         item.badgeColor = DesignSystem.Color.badge
         item.badgeValue = value
         padChrome?.refreshItems()
+        phoneSidebar?.reload()
     }
 
     private weak var activeToast: NotificationToast?
@@ -369,6 +417,7 @@ final class RootViewController: UIViewController {
     /// presented, after closing the sheets when something is, and once the
     /// sheet closes on its own when it holds unsaved work.
     private func afterClosingSheets(_ route: @escaping () -> Void) {
+        phoneSidebar?.sidebar.leave()
         guard let presented = presentedViewController else {
             pendingRoute = nil
             route()
@@ -413,6 +462,7 @@ extension RootViewController: UINavigationControllerDelegate {
         _ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool
     ) {
         padChrome?.stackWillShow(navigationController)
+        phoneSidebar?.sidebar.offerButton(on: viewController)
     }
 
     func navigationController(
@@ -420,6 +470,7 @@ extension RootViewController: UINavigationControllerDelegate {
     ) {
         refreshWindowTitle()
         padChrome?.refreshBoard()
+        phoneSidebar?.shown(viewController, in: navigationController)
     }
 }
 

@@ -160,8 +160,11 @@ final class HomeViewController: FeedViewController {
     /// The feed the Home tab is showing, for the sidebar to mark.
     var currentChoice: HomeFeedChoice? { HomeFeedChoice(source: viewModel.source) }
 
-    /// Opens one of the feeds the title menu offers, for the sidebar's own rows.
+    /// Opens one of the feeds the title menu offers, for the sidebars' own rows.
+    /// The iPhone's can choose one before the tab has ever been shown, so the
+    /// screen loads first.
     func selectFeed(_ choice: HomeFeedChoice) {
+        loadViewIfNeeded()
         switch choice {
         case .forYou: switchHome(following: false)
         case .following: switchHome(following: true)

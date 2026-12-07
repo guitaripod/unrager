@@ -507,8 +507,8 @@ final class PadTabsController: UIViewController {
                                  image: nil, depth: 1, chosen: current == category)
             }
         case .settings:
-            return settingsPages.map { page in
-                TabChromeBar.Row(id: "settings:\(page.id)", title: page.title,
+            return SettingsPage.allCases.map { page in
+                TabChromeBar.Row(id: "settings:\(page.rawValue)", title: page.title,
                                  image: DesignSystem.icon(page.symbol), depth: 1)
             }
         default:
@@ -517,13 +517,6 @@ final class PadTabsController: UIViewController {
     }
 
     private var homeFeeds: [HomeFeedChoice] { [.forYou, .following, .mentions, .bookmarks] }
-
-    private var settingsPages: [(id: String, title: String, symbol: String)] {
-        [("filter", "Rage filter", "line.3.horizontal.decrease.circle"),
-         ("notifications", "Notifications", "bell"),
-         ("tabs", "Edit tabs", "square.grid.2x2"),
-         ("changelog", "What's new", "sparkles")]
-    }
 
     private func controller(for tab: TabItem) -> UIViewController? {
         guard let index = tabs.firstIndex(of: tab), controllers.indices.contains(index) else { return nil }
@@ -557,14 +550,9 @@ final class PadTabsController: UIViewController {
             (controller(for: .notifications) as? NotificationsViewController)?.selectCategory(category)
             refreshRows()
         case "settings":
-            guard let page = settingsPages.first(where: { $0.id == parts[1] }) else { return }
+            guard let page = SettingsPage(rawValue: parts[1]) else { return }
             selectTab(.settings)
-            let destination: UIViewController = switch page.id {
-            case "filter": FilterSettingsViewController()
-            case "notifications": NotificationSettingsViewController()
-            case "tabs": EditTabsViewController()
-            default: ChangelogViewController()
-            }
+            let destination = page.makeViewController()
             if let split = controllers.indices.contains(selectedIndex)
                 ? controllers[selectedIndex] as? SettingsSplitViewController : nil {
                 split.push(destination)

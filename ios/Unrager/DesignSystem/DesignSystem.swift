@@ -1,3 +1,4 @@
+import MidgarUI
 import UIKit
 import UnragerKit
 
@@ -66,6 +67,20 @@ enum DesignSystem {
         static var badge: UIColor { UIColor(red: 0.05, green: 0.47, blue: 0.80, alpha: 1) }
         /// In-body hashtag tint — matches the accent so `#tag` reads as a link.
         static var hashtag: UIColor { accent }
+    }
+
+    /// The look Midgar's components take from Unrager, the iPhone's sidebar
+    /// first: the accent, and the rail's own surface under the panel's glass,
+    /// so the phone's sidebar reads as the iPad's rail.
+    static var midgarTheme: MidgarTheme {
+        MidgarTheme(
+            accent: MidgarColor(Color.accent),
+            background: MidgarColor(Color.background),
+            surface: MidgarColor(Color.sidebar),
+            label: MidgarColor(Color.label),
+            secondaryLabel: MidgarColor(Color.secondaryLabel),
+            separator: MidgarColor(Color.separator)
+        )
     }
 
     /// Deterministic per-handle tint, ported from the TUI's `theme::handle_color`

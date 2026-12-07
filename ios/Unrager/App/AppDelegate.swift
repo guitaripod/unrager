@@ -1,3 +1,4 @@
+import MidgarUI
 import UIKit
 import UnragerKit
 
@@ -8,6 +9,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         AppMenu.install()
+        MidgarTheme.install(DesignSystem.midgarTheme)
         #if DEBUG
         if let server = ProcessInfo.processInfo.environment["UNRAGER_SERVER"], !server.isEmpty {
             AppSettings.serverURLString = server

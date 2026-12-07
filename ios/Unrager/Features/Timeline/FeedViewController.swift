@@ -746,6 +746,10 @@ class FeedViewController: UIViewController, TweetActionHandling {
         return config
     }
 
+    func swipesRight(at indexPath: IndexPath) -> Bool {
+        leadingSwipeActions(at: indexPath) != nil
+    }
+
     private func likeAction(for tweet: Tweet, at indexPath: IndexPath) -> UIContextualAction {
         let like = UIContextualAction(style: .normal, title: tweet.favorited ? "Unlike" : "Like") { [weak self] _, _, done in
             self?.toggleLike(tweet, cell: self?.collectionView.cellForItem(at: indexPath) as? TweetCell)
@@ -1551,3 +1555,12 @@ extension FeedViewController: UICollectionViewDataSourcePrefetching {
             for: tweet, contentWidth: contentWidth, bleedsEdgeToEdge: true)
     }
 }
+
+/// A list whose rows answer a swipe to the right themselves, a like or a
+/// mark as read, which the iPhone's sidebar then leaves to them.
+@MainActor
+protocol RightSwipeRows: AnyObject {
+    func swipesRight(at indexPath: IndexPath) -> Bool
+}
+
+extension FeedViewController: RightSwipeRows {}

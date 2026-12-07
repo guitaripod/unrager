@@ -35,6 +35,9 @@ settings:
 packages:
   UnragerKit:
     path: ../UnragerKit
+  MidgarKit:
+    url: https://github.com/guitaripod/MidgarKit
+    exactVersion: 4.14.0
 
 targets:
   Unrager:
@@ -47,6 +50,8 @@ targets:
     dependencies:
       - package: UnragerKit
         product: UnragerKit
+      - package: MidgarKit
+        product: MidgarUI
     info:
       path: Unrager/Info.plist
       properties:

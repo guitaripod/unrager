@@ -5,7 +5,11 @@ extension UIViewController {
     /// content width, so feeds, lists and text keep their shape on a wide canvas
     /// (iPad, a resized window) and fill it on a narrow one. Pin a screen's
     /// content to this instead of the view's edges; the page colour still runs
-    /// edge to edge behind it.
+    /// edge to edge behind it. Filling the view outranks what the content asks
+    /// for: a label or a text view that does not scroll asks for its longest
+    /// line's width at the default compression resistance, and at a tie one
+    /// long rule pushed the Rage filter page past both edges of a phone and cut
+    /// the line under its strictness to one.
     func makeContentGuide(maxWidth: CGFloat = 0) -> UILayoutGuide {
         let cap = maxWidth > 0
             ? maxWidth
@@ -13,7 +17,7 @@ extension UIViewController {
         let guide = UILayoutGuide()
         view.addLayoutGuide(guide)
         let fillWidth = guide.widthAnchor.constraint(equalTo: view.widthAnchor)
-        fillWidth.priority = .defaultHigh
+        fillWidth.priority = .required - 1
         NSLayoutConstraint.activate([
             guide.topAnchor.constraint(equalTo: view.topAnchor),
             guide.bottomAnchor.constraint(equalTo: view.bottomAnchor),

@@ -64,6 +64,10 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     private var cancellables = Set<AnyCancellable>()
     private var videoSettle: DispatchWorkItem?
     private var laidOutWidth: CGFloat = 0
+    /// The state each row was last bound with, so the thread's own updates —
+    /// the full conversation landing over the focal post, a re-sort, a reload —
+    /// re-bind only the rows that actually changed.
+    private var renderedRows: [String: ThreadRowState] = [:]
 
     /// Reply orderings offered by the sort control — the TUI's `s` cycle
     /// (newest / most liked / most replies / most reposts / most views) plus
@@ -90,14 +94,20 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         let isFocal = id == self.focalID
         let ownTweet = self.viewerHandle?.caseInsensitiveCompare(tweet.author.handle) == .orderedSame
         let indent = self.indentLevel(for: id)
+        let implied = self.impliedReplyHandles(for: id)
+        let statsOpen = self.expandedStats.contains(id)
         cell.configure(with: tweet, imagesEnabled: AppSettings.imagesEnabled,
                        contentWidth: max(120, width - CGFloat(min(indent, 3)) * ThreadRailView.step),
-                       impliedReplyHandles: self.impliedReplyHandles(for: id),
+                       impliedReplyHandles: implied,
                        focal: isFocal, indentLevel: indent,
                        stats: PostStatsPolicy.content(
-                           for: tweet, expanded: self.expandedStats.contains(id), isOwn: ownTweet,
+                           for: tweet, expanded: statsOpen, isOwn: ownTweet,
                            changed: { [weak self] in self?.reconfigure(id, animated: true) }),
                        viewerHandle: self.viewerHandle)
+        self.renderedRows[id] = ThreadRowState(
+            tweet: tweet, width: width, indent: indent, implied: implied, focal: isFocal,
+            own: ownTweet, statsOpen: statsOpen,
+            imagesEnabled: AppSettings.imagesEnabled, viewer: self.viewerHandle)
         self.applyFlag(to: cell, author: tweet.author)
         cell.onTapAuthor = { [weak self] in self?.push(ProfileViewController(handle: tweet.author.handle)) }
         if let reposter = tweet.retweetedBy {
@@ -559,6 +569,18 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         return level
     }
 
+    /// The state this row would be bound with now, for the thread's own updates
+    /// to compare against what it was last bound with.
+    private func rowState(for id: String) -> ThreadRowState? {
+        guard let tweet = tweetsByID[id] else { return nil }
+        return ThreadRowState(
+            tweet: tweet, width: collectionView.bounds.width, indent: indentLevel(for: id),
+            implied: impliedReplyHandles(for: id), focal: id == focalID,
+            own: viewerHandle?.caseInsensitiveCompare(tweet.author.handle) == .orderedSame,
+            statsOpen: expandedStats.contains(id), imagesEnabled: AppSettings.imagesEnabled,
+            viewer: viewerHandle)
+    }
+
     /// Applies the full thread. When ancestors are prepended above an
     /// already-visible focal tweet, the content offset is corrected after layout
     /// so the focal tweet stays put — no scroll jump.
@@ -572,7 +594,10 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         snapshot.appendItems([focal], toSection: .focal)
         snapshot.appendItems(displayedReplies(), toSection: .replies)
         if reconfigureExisting {
-            snapshot.reconfigureItems(snapshot.itemIdentifiers.filter(alreadyShown.contains))
+            let stale = ThreadRowState.stale(
+                among: snapshot.itemIdentifiers.filter(alreadyShown.contains),
+                rendered: renderedRows, state: { [weak self] in self?.rowState(for: $0) })
+            if !stale.isEmpty { snapshot.reconfigureItems(stale) }
         }
         let shouldPinFocal = didRenderFocal && !ancestors.isEmpty
         dataSource.apply(snapshot, animatingDifferences: false) { [weak self] in

@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Opening a thread no longer stutters on a long conversation.** The update that lands the full conversation over the post already on screen bound every visible row again, and every row's height was measured twice, so the same text was typeset up to three times for rows nobody had touched: hang reports from the phone show 536 ms spent in one such update, 520 ms of it laying out text that was already there. The thread now binds only the rows whose post or presentation actually changed, a row measures its height once and keeps the answer until something that can change it does, and that update no longer typesets a single character.
+
 - **Notification banners now arrive while the iPhone app is closed.** When iOS woke the app in the background to look for new notifications, the app stopped at once, before it asked the server anything, so the background check never brought a banner. It now runs on the main queue it belongs to.
 
 - **The Rage filter page keeps to an iPhone's width.** A long rule made the whole page wider than the screen, cutting off the ends of the strictness control and of every rule, and squeezed the line explaining the chosen strictness into one truncated line. The page now keeps to the screen's width and its text wraps.

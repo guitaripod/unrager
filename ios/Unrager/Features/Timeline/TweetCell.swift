@@ -215,29 +215,48 @@ final class TweetCell: UICollectionViewCell {
         }
     }
 
+    /// One row's height is asked for on every diffable pass — UIKit re-checks
+    /// every visible cell's preferred layout after any update, not just the ones
+    /// it bound again — and measuring a long post's text again for a height the
+    /// row already has is most of what a thread's own updates cost. So the
+    /// answer is kept until something that can change it does.
     override func preferredLayoutAttributesFitting(
         _ layoutAttributes: UICollectionViewLayoutAttributes
     ) -> UICollectionViewLayoutAttributes {
         guard !showsCardSurface else { return layoutAttributes }
         return PerfProbe.time("sizing") {
-            let attributes = super.preferredLayoutAttributesFitting(layoutAttributes)
-            attributes.size.height = fittedHeight(forWidth: attributes.size.width)
-            return attributes
+            layoutAttributes.size.height = fittedHeight(forWidth: layoutAttributes.size.width)
+            return layoutAttributes
         }
     }
 
-    /// The height the content needs at `width`, measured from the content view
-    /// alone. The cell's own answer is pinned to the height it already has, so a
-    /// row whose content got shorter (a stats card whose chart gave way to a
-    /// bar, a strip closing) would keep its old height with the slack stretched
-    /// into the content.
     /// The height the cell's content needs at `width` — what a list asks for
     /// through `preferredLayoutAttributesFitting`, and what the board measures
-    /// its columns with, from a stand-in cell.
+    /// its columns with, from a stand-in cell. Measured from the content view
+    /// alone, once per width, and kept until the row's content, indentation or
+    /// text size changes (each of which clears ``measuredHeight``). The cell's
+    /// own fitting answer is not used: it keeps the height the frame already
+    /// has, so a row whose content got shorter (a stats card whose chart gave
+    /// way to a bar, a strip closing) would keep its old height with the slack
+    /// stretched into the content.
     func fittedHeight(forWidth width: CGFloat) -> CGFloat {
+        if let measuredHeight, measuredHeight.width == width { return measuredHeight.height }
         let target = CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)
-        return ceil(contentView.systemLayoutSizeFitting(
-            target, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height)
+        return PerfProbe.time("measure") {
+            let height = ceil(contentView.systemLayoutSizeFitting(
+                target, withHorizontalFittingPriority: .required,
+                verticalFittingPriority: .fittingSizeLevel).height)
+            measuredHeight = (width, height)
+            return height
+        }
+    }
+
+    /// The height this row last measured, and the width it measured at.
+    private var measuredHeight: (width: CGFloat, height: CGFloat)?
+
+    override func invalidateIntrinsicContentSize() {
+        super.invalidateIntrinsicContentSize()
+        measuredHeight = nil
     }
 
     override func layoutSubviews() {
@@ -258,6 +277,7 @@ final class TweetCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        measuredHeight = nil
         tweetID = nil
         boundTweet = nil
         avatar.cancel()
@@ -335,6 +355,7 @@ final class TweetCell: UICollectionViewCell {
         viewerHandle: String? = nil, pinned: Bool = false, showsStanding: Bool = true
     ) {
         let sameTweet = boundTweet?.restID == tweet.restID
+        measuredHeight = nil
         tweetID = tweet.restID
         boundTweet = tweet
         statsShown = stats != nil

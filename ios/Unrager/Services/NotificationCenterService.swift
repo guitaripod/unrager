@@ -345,11 +345,11 @@ final class NotificationCenterService: NSObject {
 
     // MARK: - Deep linking
 
-    /// Routes what a banner was opened for. Nothing touches the screen here
-    /// directly: the work is queued onto a later turn of the main run loop (see
-    /// the delegate below) and, if the app isn't in front yet, held until it
-    /// is — UIKit is archiving the scene while it hands a response over, and
-    /// building screens inside that turn is what took the app down.
+    /// Routes what a banner was opened for. It runs on a later turn of the main
+    /// run loop (see the delegate below), never inside the response itself, and
+    /// waits while the app isn't in front: iOS files the response while it is
+    /// still archiving the scene, and the screens a tap builds belong after
+    /// that archive is done.
     private func handle(_ payload: NotificationBanners.Payload) {
         switch payload.action {
         case .open:

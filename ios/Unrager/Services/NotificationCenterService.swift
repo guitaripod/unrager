@@ -40,8 +40,9 @@ final class NotificationCenterService: NSObject {
     private var unreadCount = 0
     private var observersInstalled = false
     /// A banner tap that arrived before `attach(to:)` wired the root (cold
-    /// launch from a notification); replayed once the tab bar exists.
-    private var pendingTap: BannerRoute?
+    /// launch from a notification), or while the app was still in the
+    /// background; replayed once the app is up and in front.
+    private var pendingTap: NotificationBanners.Payload?
 
     private override init() {
         super.init()
@@ -56,6 +57,7 @@ final class NotificationCenterService: NSObject {
     /// `BGTaskScheduler.register` has to be called before launch completes.
     func registerLaunchHandlers() {
         UNUserNotificationCenter.current().delegate = self
+        NotificationBanners.register()
         registerBackgroundTask()
     }
 
@@ -93,6 +95,10 @@ final class NotificationCenterService: NSObject {
         appIsActive = true
         poller.resetDiffBaseline()
         poller.start()
+        if let pendingTap {
+            self.pendingTap = nil
+            route(pendingTap)
+        }
         if notificationsVisible {
             root?.setNotificationsBadge(nil)
             mirrorIconBadge(0)
@@ -284,55 +290,23 @@ final class NotificationCenterService: NSObject {
     }
 
     private func postBanners(_ allowed: [XNotification]) {
-        let center = UNUserNotificationCenter.current()
         let quiet = NotificationPrefs.isQuietHours()
-        if allowed.count > 3 {
-            let content = UNMutableNotificationContent()
-            content.title = "New activity"
-            content.body = "\(allowed.count) new notifications on X."
-            content.userInfo = ["kind": "summary"]
-            applyDeliveryStyle(to: content, passive: quiet)
-            center.add(UNNotificationRequest(identifier: "unrager.summary.\(UUID().uuidString)",
-                                             content: content, trigger: nil))
-            return
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            if allowed.count > 3 {
+                let content = NotificationBanners.summary(
+                    count: allowed.count, digest: NotificationPresentation.digest(of: allowed),
+                    badge: unreadCount, quiet: quiet)
+                try? await center.add(UNNotificationRequest(
+                    identifier: "unrager.summary.\(UUID().uuidString)", content: content, trigger: nil))
+                return
+            }
+            for notif in allowed {
+                let content = await NotificationBanners.content(for: notif, badge: unreadCount, quiet: quiet)
+                try? await center.add(UNNotificationRequest(
+                    identifier: "unrager.\(notif.id)", content: content, trigger: nil))
+            }
         }
-        for notif in allowed {
-            let content = UNMutableNotificationContent()
-            let style = NotificationPresentation.bannerCopy(for: notif)
-            content.title = style.title
-            content.body = style.body
-            content.userInfo = userInfo(for: notif)
-            let passive = quiet || (NotificationKind.from(rawType: notif.type)?.isPassiveDelivery ?? false)
-            applyDeliveryStyle(to: content, passive: passive)
-            center.add(UNNotificationRequest(identifier: "unrager.\(notif.id)",
-                                             content: content, trigger: nil))
-        }
-    }
-
-    /// Sound + interruption level in one place: passive deliveries (quiet
-    /// hours, likes/reposts) land silently in the list; active ones sound only
-    /// when the user hasn't switched banner sound off.
-    private func applyDeliveryStyle(to content: UNMutableNotificationContent, passive: Bool) {
-        if passive {
-            content.sound = nil
-            content.interruptionLevel = .passive
-        } else {
-            content.sound = NotificationPrefs.bannerSoundEnabled ? .default : nil
-            content.interruptionLevel = .active
-        }
-    }
-
-    private func userInfo(for notif: XNotification) -> [String: Any] {
-        var info: [String: Any] = [
-            "kind": "single", "notificationID": notif.id,
-            "timestamp": notif.timestamp.timeIntervalSince1970,
-        ]
-        if let tweetID = notif.targetTweetID {
-            info["tweetID"] = tweetID
-        } else if let handle = notif.actors.first?.handle {
-            info["handle"] = handle
-        }
-        return info
     }
 
     // MARK: - Diagnostics
@@ -352,16 +326,12 @@ final class NotificationCenterService: NSObject {
 
     /// Posts a sample banner five seconds from now, so the user can leave the
     /// app and see one arrive. Returns false when iOS doesn't allow banners.
-    func sendTestBanner() async -> Bool {
+    func sendTestBanner(after delay: TimeInterval = 5) async -> Bool {
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional || status == .ephemeral else { return false }
-        let content = UNMutableNotificationContent()
-        content.title = "Test banner"
-        content.body = "Banners from Unrager reach this device."
-        content.sound = NotificationPrefs.bannerSoundEnabled ? .default : nil
-        content.userInfo = ["kind": "test"]
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+        let content = NotificationBanners.test(sound: NotificationPrefs.bannerSoundEnabled)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, delay), repeats: false)
         do {
             try await center.add(UNNotificationRequest(
                 identifier: "unrager.test.\(UUID().uuidString)", content: content, trigger: trigger))
@@ -375,26 +345,31 @@ final class NotificationCenterService: NSObject {
 
     // MARK: - Deep linking
 
-    private struct BannerRoute {
-        let tweetID: String?
-        let handle: String?
-        let read: (id: String, timestamp: Date)?
+    /// Routes what a banner was opened for. Nothing touches the screen here
+    /// directly: the work is queued onto a later turn of the main run loop (see
+    /// the delegate below) and, if the app isn't in front yet, held until it
+    /// is — UIKit is archiving the scene while it hands a response over, and
+    /// building screens inside that turn is what took the app down.
+    private func handle(_ payload: NotificationBanners.Payload) {
+        switch payload.action {
+        case .open:
+            route(payload)
+        case .like:
+            performLike(payload)
+        case .reply:
+            performReply(payload)
+        case .followBack:
+            performFollowBack(payload)
+        case .markAllRead:
+            markAllSeen()
+        }
     }
 
-    /// Routes a tapped banner: a thread or profile when the banner carried one,
-    /// else (summary banners, actor-less types) the Notifications tab. Buffered
-    /// until `attach(to:)` when the tap arrives during cold launch.
-    private func handleTap(tweetID: String?, handle: String?, read: (id: String, timestamp: Date)?) {
-        let target = BannerRoute(tweetID: tweetID, handle: handle, read: read)
-        guard root != nil else {
+    private func route(_ target: NotificationBanners.Payload) {
+        guard let root, UIApplication.shared.applicationState == .active else {
             pendingTap = target
             return
         }
-        route(target)
-    }
-
-    private func route(_ target: BannerRoute) {
-        guard let root else { return }
         if let read = target.read { poller.markSeen(timestamp: read.timestamp, id: read.id) }
         if let tweetID = target.tweetID {
             root.openInNotificationsStack(ThreadViewController(tweetID: tweetID))
@@ -403,6 +378,73 @@ final class NotificationCenterService: NSObject {
         } else {
             root.showNotificationsTab()
         }
+    }
+
+    // MARK: - Banners' own buttons
+
+    /// Like the post behind a banner without opening the app, undoing the like
+    /// when the banner was posted for a post the user had already liked.
+    private func performLike(_ payload: NotificationBanners.Payload) {
+        guard let tweetID = payload.tweetID else { return }
+        let api = AppEnvironment.shared.api
+        Task {
+            do {
+                if payload.favorited {
+                    _ = try await api.unlike(tweetID: tweetID)
+                } else {
+                    _ = try await api.like(tweetID: tweetID)
+                }
+                AppLogger.shared.info("banner like handled · \(tweetID)", category: .api)
+            } catch {
+                AppLogger.shared.warn("banner like failed · \(error)", category: .api)
+                postFailure("Couldn't like that post", detail: error.localizedDescription)
+            }
+        }
+    }
+
+    /// Sends a reply typed into the banner itself. The app stays where it is;
+    /// a failure comes back as a banner of its own, since nobody is looking at
+    /// a screen.
+    private func performReply(_ payload: NotificationBanners.Payload) {
+        guard let tweetID = payload.tweetID, let text = payload.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else { return }
+        let api = AppEnvironment.shared.api
+        Task {
+            do {
+                _ = try await api.reply(to: tweetID, text: text)
+                AppLogger.shared.info("banner reply sent · \(tweetID)", category: .api)
+            } catch {
+                AppLogger.shared.warn("banner reply failed · \(error)", category: .api)
+                postFailure("Your reply didn't send", detail: error.localizedDescription)
+            }
+        }
+    }
+
+    /// Follows back from a new-follower banner.
+    private func performFollowBack(_ payload: NotificationBanners.Payload) {
+        guard let actorID = payload.actorID ?? payload.handle else { return }
+        let social = SocialAPI(baseURL: { AppSettings.serverURL })
+        Task {
+            do {
+                _ = try await social.follow(userID: actorID)
+                AppLogger.shared.info("banner follow handled · \(actorID)", category: .api)
+            } catch {
+                AppLogger.shared.warn("banner follow failed · \(error)", category: .api)
+                postFailure("Couldn't follow back", detail: error.localizedDescription)
+            }
+        }
+    }
+
+    /// Says what went wrong where the user is: in Notification Center.
+    private func postFailure(_ title: String, detail: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = detail
+        content.categoryIdentifier = NotificationBanners.Identifier.test
+        content.interruptionLevel = .active
+        content.sound = nil
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: "unrager.failure.\(UUID().uuidString)", content: content, trigger: nil))
     }
 
     // MARK: - Background refresh
@@ -462,23 +504,37 @@ final class NotificationCenterService: NSObject {
 }
 
 extension NotificationCenterService: UNUserNotificationCenterDelegate {
+    /// Both of these are the completion-handler forms on purpose. The `async`
+    /// versions run on Swift's concurrency pool rather than the main thread, and
+    /// iOS completes its own scene archive on whatever thread the delegate
+    /// returned on: from the pool that archive trips UIKit's main-thread
+    /// assertion inside its CATransaction commit, which is the crash that made a
+    /// tapped notification close the app.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .list])
     }
 
+    /// A banner was opened, or one of its buttons pressed. The completion
+    /// handler answers UIKit first; the app does its part on a later turn of the
+    /// main run loop, and holds it until the app is actually in front.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
         let userInfo = response.notification.request.content.userInfo
-        let tweetID = userInfo["tweetID"] as? String
-        let handle = userInfo["handle"] as? String
-        let read = (userInfo["notificationID"] as? String).flatMap { id in
-            (userInfo["timestamp"] as? Double).map { (id: id, timestamp: Date(timeIntervalSince1970: $0)) }
+        let actionIdentifier = response.actionIdentifier
+        let text = (response as? UNTextInputNotificationResponse)?.userText
+        let payload = NotificationBanners.payload(
+            from: userInfo, actionIdentifier: actionIdentifier, text: text)
+        completionHandler()
+        guard let payload else { return }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { NotificationCenterService.shared.handle(payload) }
         }
-        await MainActor.run { self.handleTap(tweetID: tweetID, handle: handle, read: read) }
     }
 }

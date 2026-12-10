@@ -89,6 +89,11 @@ final class NotificationSettingsViewController: UIViewController {
         lines.append("While Unrager is open, new activity shows as a toast. In the background iOS checks now and "
             + "then (often every 15 minutes or more) and posts a banner; nothing arrives once the app is closed. "
             + "During quiet hours banners land silently in Notification Center.")
+        if bannersOn {
+            lines.append("A banner carries the face or the picture of what it is about, and stacks with the rest "
+                + "of that post's activity. Its buttons work from the banner itself: reply to someone's post, like "
+                + "it, or follow back, without opening Unrager.")
+        }
         return lines.joined(separator: "\n\n")
     }
 

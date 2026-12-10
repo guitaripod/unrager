@@ -248,15 +248,33 @@ enum NotificationPresentation {
         return message
     }
 
+    /// What a banner says: a title with the actor names and the action verb, a
+    /// subtitle naming the first of them, and the body carrying the post in
+    /// question — their words when someone said something to the user, the
+    /// user's own post when it is engagement with it. Actor-less types fall
+    /// back to X's own rendered message (never "Someone Poll").
+    static func banner(for notification: XNotification) -> (title: String, subtitle: String, body: String) {
+        let style = NotificationType(raw: notification.type).style
+        let title: String
+        if let who = whoText(for: notification) {
+            title = "\(who) \(style.verb)"
+        } else if let message = headline(for: notification) {
+            title = message
+        } else {
+            title = "Someone \(style.verb)"
+        }
+        let handle = notification.actors.first?.handle
+        let subtitle = handle.map { "@\($0)" } ?? ""
+        let body = notification.targetTweetSnippet ?? ""
+        return (title, subtitle, body)
+    }
+
     /// Plain title + body for a local banner. The title carries the actor names
     /// and action verb; actor-less types fall back to X's own rendered message
     /// (never "Someone Poll"). The body is the target tweet snippet when present.
     static func bannerCopy(for notification: XNotification) -> (title: String, body: String) {
-        let style = NotificationType(raw: notification.type).style
-        let body = notification.targetTweetSnippet ?? ""
-        if let who = whoText(for: notification) { return ("\(who) \(style.verb)", body) }
-        if let message = headline(for: notification) { return (message, body) }
-        return ("Someone \(style.verb)", body)
+        let copy = banner(for: notification)
+        return (copy.title, copy.body)
     }
 
     /// Badge image + title + optional subtitle for the in-app notification toast.

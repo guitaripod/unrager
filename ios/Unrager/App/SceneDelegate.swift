@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 import UnragerKit
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -52,6 +53,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     #if DEBUG
     /// The Settings tab is a split view controller on iPad and a plain stack on
     /// the phone; the routes want the rows column either way.
+    /// The crash the app recorded on its way down, if any: when it happened,
+    /// then what. "none" until something has taken the app with it.
+    private static func lastCrashReport() -> String {
+        let raw = UserDefaults.standard.string(forKey: "unrager.lastCrash") ?? "none"
+        guard raw != "none" else { return raw }
+        let parts = raw.split(separator: "|", maxSplits: 1).map(String.init)
+        guard let seconds = parts.first.flatMap(Double.init) else { return raw }
+        let stamp = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: seconds))
+        return stamp + "\n" + (parts.count > 1 ? parts[1] : raw)
+    }
+
     private static func settingsRows(in root: RootViewController) -> SettingsViewController? {
         if let split = root.viewControllers?[3] as? SettingsSplitViewController {
             return split.rowsNavigation?.viewControllers.first as? SettingsViewController
@@ -121,6 +133,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 if parts.count > 1 { list?.debugSelect(parts[1]) }
                 if parts.count > 2, parts[2] == "end" { list?.debugScrollToEnd(times: 6, then: parts.count > 3 ? parts[3] : nil) }
                 if parts.count > 2, let points = Double(parts[2]) { list?.debugScroll(by: CGFloat(points)) }
+            case "lastcrash":
+                let alert = UIAlertController(
+                    title: "Last crash", message: Self.lastCrashReport(), preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "OK", style: .default))
+                root.present(alert, animated: false)
+            case "bannertest":
+                Task { @MainActor in
+                    NotificationPrefs.bannersEnabled = true
+                    _ = await NotificationCenterService.shared.requestAuthorization()
+                    _ = await NotificationCenterService.shared.sendTestBanner(after: 12)
+                }
             case "peek":
                 let list = root.debugSelect(.notifications)?.viewControllers.first as? NotificationsViewController
                 let index = parts.count > 1 ? Int(parts[1]) ?? 0 : 0

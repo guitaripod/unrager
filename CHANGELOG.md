@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **The stats on your posts line up the moment a new post arrives.** They were placed once, as the post appeared, and only placed again when its counts or width changed, so when X finished laying the row out a moment later (a photo or card settling above the bar, the list placing its rows) they stayed where the first measurement put them until something else redrew them. The extension now watches where each bar sits for a short while after drawing it and whenever its post resizes, and puts the stats back at once.
+
 - **The extension sees posts on x.com again.** X's new web app now marks most timeline and profile posts as `role="article"` instead of `role="link"`, so the extension found no posts on them: the stats on your own posts (faces, rises, follows and link clicks beside the views) never drew, and Home's filter judged only quoted posts. It now recognises both, and a quoted post inside an article still counts as part of the post quoting it.
 
 - **Opening a thread no longer stutters on a long conversation.** The update that lands the full conversation over the post already on screen bound every visible row again, and every row's height was measured twice, so the same text was typeset up to three times for rows nobody had touched: hang reports from the phone show 536 ms spent in one such update, 520 ms of it laying out text that was already there. The thread now binds only the rows whose post or presentation actually changed, a row measures its height once and keeps the answer until something that can change it does, and that update no longer typesets a single character.

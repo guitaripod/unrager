@@ -118,6 +118,8 @@
   const flagQueue = new Map();
   let flagTimer = 0;
   let passFrame = 0;
+  let settleFrame = 0;
+  const SETTLE_QUIET_FRAMES = 40;
   let retryTimer = 0;
   let measureCanvas = null;
   const hoverBound = new WeakSet();
@@ -410,6 +412,7 @@
     for (const entry of entries) {
       const st = bars.get(entry.target);
       if (st) st.sig = "";
+      else settleBarsIn(entry.target);
     }
     schedulePass();
   });
@@ -489,6 +492,7 @@
     nearObserver.observe(bar);
     seenObserver.observe(bar);
     resizeObserver.observe(bar);
+    if (post.container !== bar) resizeObserver.observe(post.container);
     const p = postState(post.id);
     p.handle = post.handle;
     takeBaseline(p);
@@ -514,6 +518,7 @@
     nearObserver.unobserve(bar);
     seenObserver.unobserve(bar);
     resizeObserver.unobserve(bar);
+    if (st.container && !stillContains(st.container, bar)) resizeObserver.unobserve(st.container);
     if (bar.isConnected) bar.removeAttribute("data-unrager-insights");
     if (card.bar === bar) closeCard();
   }
@@ -554,7 +559,13 @@
           tracked.anchor = post.anchor;
           tracked.attr = post.attr;
           tracked.href = post.anchor.getAttribute(post.attr);
-          tracked.container = post.container;
+          if (tracked.container !== post.container) {
+            resizeObserver.unobserve(tracked.container);
+            resizeObserver.observe(post.container);
+            tracked.container = post.container;
+            tracked.quiet = 0;
+            startSettle();
+          }
           continue;
         }
         untrack(bar);
@@ -940,6 +951,74 @@
       }
     }
     for (const kind of SLOTS) place(st, kind, plan[kind]);
+    st.laid = laidKey(st);
+    st.quiet = 0;
+    startSettle();
+  }
+
+  /// Whether another tracked bar is still inside `container`, which then
+  /// stays watched.
+  function stillContains(container, bar) {
+    for (const other of bars.keys()) {
+      if (other !== bar && other.isConnected && container.contains(other)) return true;
+    }
+    return false;
+  }
+
+  /// Where a bar's additions would sit right now: the numbers `place` turns
+  /// into a host's position, joined into one string.
+  function laidKey(st) {
+    const parts = [];
+    for (const kind of SLOTS) {
+      const host = st.hosts[kind];
+      const control = st.controls[kind];
+      if (!host || !host.isConnected || !control || !control.isConnected) continue;
+      const slot = slotOf(control, st.bar);
+      const geo = geometry(control, st.bar.contains(control) ? slot : st.container || slot);
+      const parent = host.offsetParent;
+      const box = parent ? parent.getBoundingClientRect() : null;
+      parts.push([kind, geo.right, geo.centerY, geo.end, box && box.left, box && box.top].map((n) => (typeof n === "number" ? Math.round(n) : n)).join(","));
+    }
+    return parts.join("|");
+  }
+
+  /// Marks the bars inside a resized post block as unsettled.
+  function settleBarsIn(container) {
+    let any = false;
+    for (const st of bars.values()) {
+      if (st.container !== container) continue;
+      st.quiet = 0;
+      any = true;
+    }
+    if (any) startSettle();
+  }
+
+  /// Keeps watching a bar's placement for a short while after it is drawn:
+  /// X lays a new row out over several frames (fonts, media, the list
+  /// placing its rows), and the bar's width and counts, which are all a pass
+  /// looks at, don't change while it does.
+  function startSettle() {
+    if (settleFrame) return;
+    settleFrame = requestAnimationFrame(settleStep);
+  }
+
+  function settleStep() {
+    settleFrame = 0;
+    let open = false;
+    for (const st of bars.values()) {
+      if (st.quiet == null || st.quiet >= SETTLE_QUIET_FRAMES || !st.bar.isConnected) continue;
+      const key = laidKey(st);
+      if (key !== st.laid) {
+        st.laid = key;
+        st.sig = "";
+        schedulePass();
+        st.quiet = 0;
+      } else {
+        st.quiet += 1;
+      }
+      open = true;
+    }
+    if (open) settleFrame = requestAnimationFrame(settleStep);
   }
 
   function deltaItem(n, priority) {

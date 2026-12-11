@@ -350,18 +350,23 @@ final class NotificationCenterService: NSObject {
     /// waits while the app isn't in front: iOS files the response while it is
     /// still archiving the scene, and the screens a tap builds belong after
     /// that archive is done.
-    private func handle(_ payload: NotificationBanners.Payload) {
+    /// `finished` answers iOS, and runs only once a button's work is done: iOS may
+    /// suspend an app the moment its response is answered, which would strand a
+    /// like or a reply sent from a banner with the app in the background.
+    private func handle(_ payload: NotificationBanners.Payload, finished: @escaping () -> Void) {
         switch payload.action {
         case .open:
             route(payload)
+            finished()
         case .like:
-            performLike(payload)
+            performLike(payload, finished: finished)
         case .reply:
-            performReply(payload)
+            performReply(payload, finished: finished)
         case .followBack:
-            performFollowBack(payload)
+            performFollowBack(payload, finished: finished)
         case .markAllRead:
             markAllSeen()
+            finished()
         }
     }
 
@@ -384,10 +389,11 @@ final class NotificationCenterService: NSObject {
 
     /// Like the post behind a banner without opening the app, undoing the like
     /// when the banner was posted for a post the user had already liked.
-    private func performLike(_ payload: NotificationBanners.Payload) {
-        guard let tweetID = payload.tweetID else { return }
+    private func performLike(_ payload: NotificationBanners.Payload, finished: @escaping () -> Void) {
+        guard let tweetID = payload.tweetID else { return finished() }
         let api = AppEnvironment.shared.api
         Task {
+            defer { finished() }
             do {
                 if payload.favorited {
                     _ = try await api.unlike(tweetID: tweetID)
@@ -405,11 +411,12 @@ final class NotificationCenterService: NSObject {
     /// Sends a reply typed into the banner itself. The app stays where it is;
     /// a failure comes back as a banner of its own, since nobody is looking at
     /// a screen.
-    private func performReply(_ payload: NotificationBanners.Payload) {
+    private func performReply(_ payload: NotificationBanners.Payload, finished: @escaping () -> Void) {
         guard let tweetID = payload.tweetID, let text = payload.text?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !text.isEmpty else { return }
+              !text.isEmpty else { return finished() }
         let api = AppEnvironment.shared.api
         Task {
+            defer { finished() }
             do {
                 _ = try await api.reply(to: tweetID, text: text)
                 AppLogger.shared.info("banner reply sent · \(tweetID)", category: .api)
@@ -421,10 +428,11 @@ final class NotificationCenterService: NSObject {
     }
 
     /// Follows back from a new-follower banner.
-    private func performFollowBack(_ payload: NotificationBanners.Payload) {
-        guard let actorID = payload.actorID ?? payload.handle else { return }
+    private func performFollowBack(_ payload: NotificationBanners.Payload, finished: @escaping () -> Void) {
+        guard let actorID = payload.actorID ?? payload.handle else { return finished() }
         let social = SocialAPI(baseURL: { AppSettings.serverURL })
         Task {
+            defer { finished() }
             do {
                 _ = try await social.follow(userID: actorID)
                 AppLogger.shared.info("banner follow handled · \(actorID)", category: .api)
@@ -518,9 +526,9 @@ extension NotificationCenterService: UNUserNotificationCenterDelegate {
         completionHandler([.banner, .sound, .list])
     }
 
-    /// A banner was opened, or one of its buttons pressed. The completion
-    /// handler answers UIKit first; the app does its part on a later turn of the
-    /// main run loop, and holds it until the app is actually in front.
+    /// A banner was opened, or one of its buttons pressed. An open answers UIKit
+    /// first and routes on a later turn of the main run loop, held until the app
+    /// is actually in front; a button answers once its request has finished.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
@@ -531,10 +539,34 @@ extension NotificationCenterService: UNUserNotificationCenterDelegate {
         let text = (response as? UNTextInputNotificationResponse)?.userText
         let payload = NotificationBanners.payload(
             from: userInfo, actionIdentifier: actionIdentifier, text: text)
-        completionHandler()
-        guard let payload else { return }
+        guard let payload else { return completionHandler() }
+        let response = BannerResponseCompletion(completionHandler)
+        if payload.action == .open { response.answer() }
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { NotificationCenterService.shared.handle(payload) }
+            MainActor.assumeIsolated {
+                NotificationCenterService.shared.handle(payload, finished: response.answer)
+            }
         }
+    }
+}
+
+/// The completion handler of one banner response, answered exactly once. A tap
+/// that opens the app answers at once, before any screen is built; a button
+/// pressed on the banner answers when its request has finished, so iOS keeps the
+/// app running until then.
+private final class BannerResponseCompletion: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completion: (() -> Void)?
+
+    init(_ completion: @escaping () -> Void) {
+        self.completion = completion
+    }
+
+    func answer() {
+        lock.lock()
+        let pending = completion
+        completion = nil
+        lock.unlock()
+        pending?()
     }
 }

@@ -147,10 +147,14 @@ public final class NotificationPoller {
     /// the server, and reports a cleared badge. The explicit "mark all read"
     /// action; robust against the viewer and the poller having loaded slightly
     /// different pages.
-    public func markCurrentSeen() {
+    /// Returns the push, so a caller that iOS may suspend once it answers (a
+    /// banner's own button) can wait for the marker to reach the server.
+    @discardableResult
+    public func markCurrentSeen() -> Task<Void, Never>? {
         NotificationPrefs.markSeen(upTo: latestFetched)
-        pushSeenMarker()
+        let push = pushSeenMarker()
         onUnreadCount?(0)
+        return push
     }
 
     /// Marks a single notification (and everything at/older than it) seen —
@@ -286,10 +290,11 @@ public final class NotificationPoller {
     /// Fire-and-forget write of the local seen marker to the server, so other
     /// clients of the same account clear their badges too. No-op when the
     /// server predates the endpoint.
-    public func pushSeenMarker() {
+    @discardableResult
+    public func pushSeenMarker() -> Task<Void, Never>? {
         guard let seenAPI, seenSyncState != .unsupported,
-              let timestamp = NotificationPrefs.lastSeenTimestamp else { return }
-        Task { [weak self] in
+              let timestamp = NotificationPrefs.lastSeenTimestamp else { return nil }
+        return Task { [weak self] in
             do {
                 try await seenAPI.update(NotificationSeenMarker(timestamp: timestamp))
                 self?.seenSyncState = .ok

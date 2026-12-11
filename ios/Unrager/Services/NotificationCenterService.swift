@@ -185,12 +185,14 @@ final class NotificationCenterService: NSObject {
     /// Marks everything fetched so far as seen — the newest the poller has
     /// pulled and whatever the list displayed — and clears every badge. The
     /// explicit "Mark all read" action.
-    func markAllSeen(displayed: [XNotification] = []) {
+    @discardableResult
+    func markAllSeen(displayed: [XNotification] = []) -> Task<Void, Never>? {
         NotificationPrefs.markSeen(in: displayed)
-        poller.markCurrentSeen()
+        let push = poller.markCurrentSeen()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         root?.setNotificationsBadge(nil)
         mirrorIconBadge(0)
+        return push
     }
 
     /// Adopts the marker the server keeps in step with x.com, so a list that has
@@ -365,8 +367,11 @@ final class NotificationCenterService: NSObject {
         case .followBack:
             performFollowBack(payload, finished: finished)
         case .markAllRead:
-            markAllSeen()
-            finished()
+            let push = markAllSeen()
+            Task {
+                await push?.value
+                finished()
+            }
         }
     }
 
@@ -403,7 +408,7 @@ final class NotificationCenterService: NSObject {
                 AppLogger.shared.info("banner like handled · \(tweetID)", category: .api)
             } catch {
                 AppLogger.shared.warn("banner like failed · \(error)", category: .api)
-                postFailure("Couldn't like that post", detail: error.localizedDescription)
+                await postFailure("Couldn't like that post", detail: error.localizedDescription)
             }
         }
     }
@@ -422,7 +427,7 @@ final class NotificationCenterService: NSObject {
                 AppLogger.shared.info("banner reply sent · \(tweetID)", category: .api)
             } catch {
                 AppLogger.shared.warn("banner reply failed · \(error)", category: .api)
-                postFailure("Your reply didn't send", detail: error.localizedDescription)
+                await postFailure("Your reply didn't send", detail: error.localizedDescription)
             }
         }
     }
@@ -438,20 +443,21 @@ final class NotificationCenterService: NSObject {
                 AppLogger.shared.info("banner follow handled · \(actorID)", category: .api)
             } catch {
                 AppLogger.shared.warn("banner follow failed · \(error)", category: .api)
-                postFailure("Couldn't follow back", detail: error.localizedDescription)
+                await postFailure("Couldn't follow back", detail: error.localizedDescription)
             }
         }
     }
 
-    /// Says what went wrong where the user is: in Notification Center.
-    private func postFailure(_ title: String, detail: String) {
+    /// Says what went wrong where the user is: in Notification Center. Awaited,
+    /// so the notice is filed before the banner's response is answered.
+    private func postFailure(_ title: String, detail: String) async {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = detail
         content.categoryIdentifier = NotificationBanners.Identifier.test
         content.interruptionLevel = .active
         content.sound = nil
-        UNUserNotificationCenter.current().add(
+        try? await UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: "unrager.failure.\(UUID().uuidString)", content: content, trigger: nil))
     }
 

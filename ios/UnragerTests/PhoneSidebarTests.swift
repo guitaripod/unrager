@@ -36,6 +36,18 @@ struct PhoneSidebarTests {
         #expect(!Set(all).contains(where: { id in content.sections.contains { $0.id == id } }), "no row shares a section's id")
     }
 
+    @Test("Each kind of notification wears its list's colour, and Settings' pages stand on tiles")
+    func coloursAndTiles() {
+        let rows = Dictionary(uniqueKeysWithValues: Sidebar.content(Sidebar.Facts(tabs: TabItem.allCases)).allItems.compactMap { item -> (String, MidgarSidebarRow)? in
+            if case .row(let row) = item.kind { (item.id, row) } else { nil }
+        })
+        #expect(rows["notifications.likes"]?.tint == MidgarColor(DesignSystem.Color.like))
+        #expect(rows["notifications.reposts"]?.tint == MidgarColor(DesignSystem.Color.retweet))
+        #expect(rows["notifications.all"]?.tint == nil)
+        #expect(SettingsPage.allCases.allSatisfy { rows[Identifier.page($0)]?.symbolStyle == .tile && rows[Identifier.page($0)]?.tint != nil })
+        #expect(TabItem.allCases.allSatisfy { rows[$0.rawValue]?.tint == nil }, "the places keep the accent")
+    }
+
     @Test("Home's feeds and hidden posts are listed only while the bar carries Home")
     func homeNeedsItsTab() {
         #expect(!ids(Sidebar.Facts(tabs: [.search, .settings])).contains(Identifier.hidden))

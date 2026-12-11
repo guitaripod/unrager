@@ -107,9 +107,13 @@ final class PhoneSidebar: NSObject {
             sections.append(section(.home, feeds + [hiddenRow]))
         }
         sections.append(section(.notifications, NotificationCategory.allCases.map {
-            .row(Identifier.category($0), title: $0.title, symbol: $0.symbol)
+            .row(Identifier.category($0), title: $0.title, symbol: $0.symbol, tint: categoryTints[$0])
         }))
-        sections.append(section(.settings, SettingsPage.allCases.map { .row(Identifier.page($0), title: $0.title, symbol: $0.symbol) }))
+        sections.append(section(.settings, SettingsPage.allCases.map { page in
+            let tile = tiles[page]
+            return .row(Identifier.page(page), title: page.title, symbol: tile?.symbol ?? page.symbol, tint: tile?.tint,
+                        symbolStyle: tile == nil ? .plain : .tile)
+        }))
         let handle = facts.handle.map { "@\($0)" }
         let line = [facts.name == nil ? nil : handle, facts.server].compactMap { $0 }.joined(separator: " · ")
         return MidgarSidebarContent(
@@ -119,6 +123,22 @@ final class PhoneSidebar: NSObject {
                                         spokenLabel: SettingsPage.changelog.title, spokenValue: "Unrager \(facts.version)")
         )
     }
+
+    /// Each kind of notification in the colour its rows wear in the list; All keeps the accent.
+    private static let categoryTints: [NotificationCategory: MidgarColor] = [
+        .mentions: MidgarColor(DesignSystem.Color.quote),
+        .likes: MidgarColor(DesignSystem.Color.like),
+        .reposts: MidgarColor(DesignSystem.Color.retweet),
+        .follows: MidgarColor(DesignSystem.Color.follow),
+    ]
+
+    /// Settings' pages stand on tiles as the Settings app marks its rows.
+    private static let tiles: [SettingsPage: (symbol: String, tint: MidgarColor)] = [
+        .filter: ("line.3.horizontal.decrease", MidgarColor(.systemOrange)),
+        .notifications: ("bell.fill", MidgarColor(.systemRed)),
+        .tabs: ("square.grid.2x2.fill", MidgarColor(.systemBlue)),
+        .changelog: ("sparkles", MidgarColor(.systemPurple)),
+    ]
 
     private static func section(_ tab: TabItem, _ items: [MidgarSidebarItem]) -> MidgarSidebarSection {
         MidgarSidebarSection(id: Identifier.section(tab), title: tab.title, items: items)

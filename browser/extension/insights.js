@@ -12,7 +12,7 @@
   const M = unragerInsightsModel;
   const root = document.documentElement;
   const BAR = '[role="group"]';
-  const POST_BLOCK = '[role="link"][data-href*="/status/"]';
+  const POST_BLOCK = ':is([role="link"], [role="article"])[data-href*="/status/"]';
   const CONTROLS = {
     replies: '[data-testid="reply"], [data-engagement-action="reply"]',
     reposts: '[data-testid="retweet"], [data-testid="unretweet"], [data-engagement-action="retweet"]',

@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **The extension sees posts on x.com again.** X's new web app now marks most timeline and profile posts as `role="article"` instead of `role="link"`, so the extension found no posts on them: the stats on your own posts (faces, rises, follows and link clicks beside the views) never drew, and Home's filter judged only quoted posts. It now recognises both, and a quoted post inside an article still counts as part of the post quoting it.
+
 - **Opening a thread no longer stutters on a long conversation.** The update that lands the full conversation over the post already on screen bound every visible row again, and every row's height was measured twice, so the same text was typeset up to three times for rows nobody had touched: hang reports from the phone show 536 ms spent in one such update, 520 ms of it laying out text that was already there. The thread now binds only the rows whose post or presentation actually changed, a row measures its height once and keeps the answer until something that can change it does, and that update no longer typesets a single character.
 
 - **A tapped notification opens the app instead of closing it.** iOS finishes archiving the scene on whichever thread the notification delegate returned on, and the `async` form of that delegate returned on Swift's concurrency pool, where UIKit's main-thread check trapped in the next commit: tapping any banner took the app down with it. The delegate is the completion-handler form now and the tap is routed on the next turn of the main run loop, once the app is actually in front. A UI test backgrounds the app, waits for a banner, taps it and lands on Notifications, three times over.

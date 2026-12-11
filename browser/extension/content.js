@@ -37,7 +37,7 @@
   /// and the post blocks inside them: one per row, or a conversation's
   /// posts in one row. A quoted post is a block nested inside another.
   const ROW = "main li[data-index]";
-  const POST = '[role="link"][data-href*="/status/"]';
+  const POST = ':is([role="link"], [role="article"])[data-href*="/status/"]';
   /// What `<html>` carries while marked cells are kept out of view: on Home,
   /// not paused, hidden posts not shown.
   const FILTERING = "html:not([data-unrager-paused]):not([data-unrager-reveal]):not([data-unrager-away])";
@@ -670,7 +670,7 @@
     const ids = hiddenOnArrival();
     const text = ids.length
       ? `${FILTERING} ${ROW} ${POST}:is(${ids.map((id) => `[data-href$="/status/${id}"]`).join(", ")})` +
-        `:not([data-unrager="shown"], [data-unrager-edge], [role="link"] *, :is(${DIALOG}) *) { display: none !important; }`
+        `:not([data-unrager="shown"], [data-unrager-edge], ${POST} *, :is(${DIALOG}) *) { display: none !important; }`
       : "";
     if (!rules.isConnected) root.append(rules);
     if (rules.textContent !== text) rules.textContent = text;

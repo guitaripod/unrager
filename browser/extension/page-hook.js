@@ -234,7 +234,7 @@
   /// corrected when the row is already marked.
   const ROW = "main li[data-index]";
   const ROW_ITEM = "li[data-index]";
-  const POST = '[role="link"][data-href*="/status/"]';
+  const POST = ':is([role="link"], [role="article"])[data-href*="/status/"]';
   const MAX_KEYS = 4000;
   const bound = { list: null, virt: null };
   const keys = new Map();

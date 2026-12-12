@@ -27,6 +27,7 @@ final class SpaceCardView: UIView {
         isAccessibilityElement = true
         accessibilityLabel = "X Space. Opens in X"
         accessibilityTraits = .link
+        addPointerLift(cornerRadius: DesignSystem.Radius.media)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
 
         gradient.colors = [Self.startColor.cgColor, Self.endColor.cgColor]

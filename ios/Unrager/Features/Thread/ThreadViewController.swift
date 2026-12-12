@@ -966,6 +966,55 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         return .init(tweet: tweet, ancestors: ancestors, siblings: siblings,
                      replies: directChildren(tweet.restID))
     }
+
+    private lazy var keyboardCursor = CollectionKeyboardCursor(collectionView: collectionView)
+
+    /// Arrow keys walk the conversation and Return opens the reply under the
+    /// ring, the same as tapping it. A field being edited keeps every key for
+    /// itself.
+    override var keyCommands: [UIKeyCommand]? {
+        guard view.window != nil else { return nil }
+        return [
+            traversalCommand("Post above", UIKeyCommand.inputUpArrow, repeats: true),
+            traversalCommand("Post below", UIKeyCommand.inputDownArrow, repeats: true),
+            traversalCommand("Post to the left", UIKeyCommand.inputLeftArrow, repeats: true),
+            traversalCommand("Post to the right", UIKeyCommand.inputRightArrow, repeats: true),
+            traversalCommand("Open post", "\r"),
+        ]
+    }
+
+    private func traversalCommand(
+        _ title: String, _ input: String, repeats: Bool = false
+    ) -> UIKeyCommand {
+        let command = UIKeyCommand(title: title, action: #selector(handleTraversalKey(_:)), input: input)
+        command.wantsPriorityOverSystemBehavior = true
+        command.repeatBehavior = repeats ? .repeatable : .nonRepeatable
+        return command
+    }
+
+    /// A text field being edited keeps every key for itself.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(handleTraversalKey(_:)), view.window?.isEditingText == true { return false }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    @objc private func handleTraversalKey(_ command: UIKeyCommand) {
+        switch command.input {
+        case UIKeyCommand.inputUpArrow: keyboardCursor.move(.up)
+        case UIKeyCommand.inputDownArrow: keyboardCursor.move(.down)
+        case UIKeyCommand.inputLeftArrow: keyboardCursor.move(.left)
+        case UIKeyCommand.inputRightArrow: keyboardCursor.move(.right)
+        case "\r": openSelectedPost()
+        default: break
+        }
+    }
+
+    private func openSelectedPost() {
+        guard let indexPath = keyboardCursor.indexPath,
+              let id = dataSource.itemIdentifier(for: indexPath), id != focalID,
+              let tweet = tweetsByID[id] else { return }
+        push(ThreadViewController(tweet: tweet))
+    }
 }
 
 extension ThreadViewController: UICollectionViewDelegate {
@@ -988,6 +1037,7 @@ extension ThreadViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
+        keyboardCursor.clear()
         guard let id = dataSource.itemIdentifier(for: indexPath), id != focalID,
               let tweet = tweetsByID[id] else { return }
         push(ThreadViewController(tweet: tweet))

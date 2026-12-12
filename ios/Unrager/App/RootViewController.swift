@@ -212,7 +212,20 @@ final class RootViewController: UIViewController {
             command("r", title: "Refresh", action: #selector(refreshCommand)),
             command("f", title: "Search", action: #selector(searchCommand)),
             command("\\", title: "Toggle Sidebar", action: #selector(toggleSidebarCommand)),
+            command("[", title: "Back", action: #selector(backCommand)),
         ]
+    }
+
+    /// The tab's stack steps back one page — the iPad's Escape and the dock's
+    /// own Back, reachable from the menu bar and the phone's keyboard too.
+    @objc func backCommand() {
+        (selectedViewController as? UINavigationController)?.popViewController(animated: true)
+    }
+
+    private var canGoBack: Bool {
+        guard presentedViewController == nil,
+              let nav = selectedViewController as? UINavigationController else { return false }
+        return nav.viewControllers.count > 1
     }
 
     private func command(_ input: String, title: String, action: Selector) -> UIKeyCommand {
@@ -289,6 +302,8 @@ final class RootViewController: UIViewController {
         case #selector(searchCommand):
             let canSearch = presentedViewController == nil && selectedTabs.contains(.search)
             command.attributes = canSearch ? [] : .disabled
+        case #selector(backCommand):
+            command.attributes = canGoBack ? [] : .disabled
         default:
             super.validate(command)
         }

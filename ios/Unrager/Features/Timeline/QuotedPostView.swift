@@ -170,6 +170,7 @@ final class QuotedPostView: UIView {
             view.layer.borderColor = DesignSystem.Color.separator.cgColor
         }
         isUserInteractionEnabled = true
+        addPointerLift(cornerRadius: DesignSystem.Radius.control)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
 
         avatar.translatesAutoresizingMaskIntoConstraints = false

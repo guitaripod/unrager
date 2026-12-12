@@ -158,6 +158,11 @@ final class TweetCell: UICollectionViewCell {
         didSet { applyCardSurface() }
     }
 
+    /// The card's pointer lift, worn only while the row is a card: a list row
+    /// is full-bleed and gets nothing, a board card floats under the pointer.
+    private lazy var cardPointerStyle = UIHoverStyle(
+        effect: .lift, shape: .rect(cornerRadius: 18, cornerCurve: .continuous))
+
     static let avatarSize: CGFloat = 36
     private static let sideMargin = DesignSystem.Spacing.l
     private static let sideInsets = NSDirectionalEdgeInsets(
@@ -179,6 +184,7 @@ final class TweetCell: UICollectionViewCell {
     /// Trades the list's full-bleed row for a card: a page-coloured gap around a
     /// rounded surface, no separator, and a press that lifts the card.
     private func applyCardSurface() {
+        hoverStyle = showsCardSurface ? cardPointerStyle : nil
         cardSurface.isHidden = !showsCardSurface
         separator.isHidden = showsCardSurface
         contentView.backgroundColor = showsCardSurface ? .clear : DesignSystem.Color.background

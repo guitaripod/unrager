@@ -115,6 +115,47 @@ final class MediaViewerViewController: UIViewController {
         return true
     }
 
+    /// Escape closes the viewer — or the description first, when it is open —
+    /// the arrows step through the photos, and Space shows or hides the
+    /// controls, so the gallery works from a Magic Keyboard as it does by touch.
+    override var keyCommands: [UIKeyCommand]? {
+        let escape = UIKeyCommand(title: "Close", action: #selector(closeFromKeyboard),
+                                  input: UIKeyCommand.inputEscape)
+        escape.wantsPriorityOverSystemBehavior = true
+        return [
+            escape,
+            UIKeyCommand(title: "Previous photo", action: #selector(previousPhotoFromKeyboard),
+                         input: UIKeyCommand.inputLeftArrow),
+            UIKeyCommand(title: "Next photo", action: #selector(nextPhotoFromKeyboard),
+                         input: UIKeyCommand.inputRightArrow),
+            UIKeyCommand(title: "Show or hide controls", action: #selector(toggleChromeFromKeyboard),
+                         input: " "),
+        ]
+    }
+
+    @objc private func closeFromKeyboard() {
+        guard !captionExpanded else {
+            setCaptionExpanded(false)
+            return
+        }
+        dismiss(animated: true)
+    }
+
+    @objc private func previousPhotoFromKeyboard() { step(by: -1) }
+    @objc private func nextPhotoFromKeyboard() { step(by: 1) }
+
+    @objc private func toggleChromeFromKeyboard() {
+        toggleChrome()
+    }
+
+    /// Moves the gallery one photo either way, landing where a swipe would.
+    private func step(by delta: Int) {
+        let next = min(max(0, currentPage + delta), indices.count - 1)
+        guard next != currentPage else { return }
+        collectionView.scrollToItem(
+            at: IndexPath(item: next, section: 0), at: .centeredHorizontally, animated: true)
+    }
+
     private func photoURL(at page: Int) -> URL {
         AppEnvironment.shared.api.mediaURL(tweetID: tweetID, index: indices[page], original: true)
     }

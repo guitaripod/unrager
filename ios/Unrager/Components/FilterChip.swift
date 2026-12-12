@@ -65,6 +65,7 @@ final class ChipControl: UIControl {
             label.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -9),
         ])
         isAccessibilityElement = true
+        addPointerHighlight(shape: .capsule)
         refresh()
     }
 

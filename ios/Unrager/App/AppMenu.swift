@@ -51,6 +51,7 @@ enum AppMenu {
     @MainActor
     private static func viewActions() -> UIMenu {
         UIMenu(options: .displayInline, children: [
+            command("Back", symbol: "chevron.backward", action: #selector(RootViewController.backCommand), input: "["),
             command("Refresh", symbol: "arrow.clockwise", action: #selector(RootViewController.refreshCommand), input: "r", repeats: true),
             command("Search", symbol: "magnifyingglass", action: #selector(RootViewController.searchCommand), input: "f"),
             command("Toggle Sidebar", symbol: "sidebar.leading", action: #selector(RootViewController.toggleSidebarCommand), input: "\\"),

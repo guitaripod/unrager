@@ -1411,16 +1411,19 @@ class FeedViewController: UIViewController, TweetActionHandling {
         button.titleLabel?.numberOfLines = 1
         button.titleLabel?.lineBreakMode = .byClipping
         button.addAction(UIAction { [weak self] _ in self?.jumpToNextUnread() }, for: .touchUpInside)
-        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(unreadPillLongPressed(_:)))
-        button.addGestureRecognizer(longPress)
+        button.menu = UIMenu(children: [
+            UIAction(title: "Mark all as read", image: DesignSystem.icon("checkmark.circle")) { [weak self] _ in
+                self?.markAllReadFromPill()
+            },
+        ])
+        button.showsMenuAsPrimaryAction = false
         return button
     }()
 
-    /// Long-pressing the unread pill marks every loaded tweet read (the TUI's
-    /// `U`): rows dim, the pill clears, and the server's read tracker catches up
-    /// in one batch.
-    @objc private func unreadPillLongPressed(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began else { return }
+    /// Marking every loaded tweet read (the TUI's `U`), from the pill's menu by
+    /// press-and-hold or a right-click: rows dim, the pill clears, and the
+    /// server's read tracker catches up in one batch.
+    private func markAllReadFromPill() {
         Haptics.success()
         viewModel.markAllRead()
         updateUnreadCount()
@@ -1442,7 +1445,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
         guard count > 0 else { return }
         unreadButtonView.configuration?.title = count > 99 ? "99+" : "\(count)"
         unreadButtonView.accessibilityLabel = "\(count) unread, jump to next unread"
-        unreadButtonView.accessibilityHint = "Scrolls to the next unread post. Long-press to mark all read."
+        unreadButtonView.accessibilityHint = "Scrolls to the next unread post. Long-press for more."
     }
 
     /// Shows the "jump to next unread" button only on seen-tracking feeds
@@ -1470,11 +1473,72 @@ class FeedViewController: UIViewController, TweetActionHandling {
         Haptics.selection()
         collectionView.scrollToItem(at: IndexPath(item: next, section: 0), at: .top, animated: true)
     }
+
+    private lazy var keyboardCursor = CollectionKeyboardCursor(collectionView: collectionView)
+
+    /// Arrow keys walk the posts — down and up within a column, left and right
+    /// across the board — Return opens the one under the ring, and Delete asks
+    /// to delete it when it is the reader's own. A field being edited keeps
+    /// every key for itself.
+    override var keyCommands: [UIKeyCommand]? {
+        guard view.window != nil, !view.isHidden, !collectionView.isHidden else { return nil }
+        return [
+            traversalCommand("Post above", UIKeyCommand.inputUpArrow, repeats: true),
+            traversalCommand("Post below", UIKeyCommand.inputDownArrow, repeats: true),
+            traversalCommand("Post to the left", UIKeyCommand.inputLeftArrow, repeats: true),
+            traversalCommand("Post to the right", UIKeyCommand.inputRightArrow, repeats: true),
+            traversalCommand("Open post", "\r"),
+            traversalCommand("Delete post", UIKeyCommand.inputDelete),
+        ]
+    }
+
+    /// The arrows and Return carry priority so the system's focus engine does
+    /// not take them first; Tab is untouched, so focus still moves on. A held
+    /// arrow walks on, while Return and Delete fire once however long they are
+    /// held.
+    private func traversalCommand(
+        _ title: String, _ input: String, repeats: Bool = false
+    ) -> UIKeyCommand {
+        let command = UIKeyCommand(title: title, action: #selector(handleTraversalKey(_:)), input: input)
+        command.wantsPriorityOverSystemBehavior = true
+        command.repeatBehavior = repeats ? .repeatable : .nonRepeatable
+        return command
+    }
+
+    /// A text field being edited keeps every key for itself.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(handleTraversalKey(_:)), view.window?.isEditingText == true { return false }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    @objc private func handleTraversalKey(_ command: UIKeyCommand) {
+        switch command.input {
+        case UIKeyCommand.inputUpArrow: keyboardCursor.move(.up)
+        case UIKeyCommand.inputDownArrow: keyboardCursor.move(.down)
+        case UIKeyCommand.inputLeftArrow: keyboardCursor.move(.left)
+        case UIKeyCommand.inputRightArrow: keyboardCursor.move(.right)
+        case "\r":
+            guard let tweet = keyboardSelectedTweet else { return }
+            handleSelect(tweet)
+        case UIKeyCommand.inputDelete:
+            guard let tweet = keyboardSelectedTweet, canDeleteTweet(tweet) else { return }
+            confirmDelete(tweet)
+        default:
+            break
+        }
+    }
+
+    private var keyboardSelectedTweet: Tweet? {
+        guard let indexPath = keyboardCursor.indexPath,
+              let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        return tweetsByID[id]
+    }
 }
 
 extension FeedViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
+        keyboardCursor.clear()
         guard let id = dataSource.itemIdentifier(for: indexPath), let tweet = tweetsByID[id] else { return }
         handleSelect(tweet)
     }

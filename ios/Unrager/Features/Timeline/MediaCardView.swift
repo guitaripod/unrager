@@ -32,6 +32,7 @@ final class MediaCardView: UIView {
         layer.borderColor = DesignSystem.Color.separator.cgColor
         clipsToBounds = true
         isUserInteractionEnabled = true
+        addPointerLift(cornerRadius: DesignSystem.Radius.media)
         tapGesture.addTarget(self, action: #selector(tapped))
         addGestureRecognizer(tapGesture)
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: MediaCardView, _) in

@@ -165,6 +165,7 @@ final class PhotoGridView: UIView {
         tile.clipsToBounds = true
         tile.fadesIn = true
         tile.isUserInteractionEnabled = true
+        tile.addPointerLift(cornerRadius: 0)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tileTapped(_:)))
         tile.addGestureRecognizer(tap)
         tile.isAccessibilityElement = true

@@ -56,6 +56,7 @@ final class LikedPostCardView: UIView {
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityHint = "Opens the post"
+        addPointerLift(cornerRadius: 22)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
 
         glow.type = .radial

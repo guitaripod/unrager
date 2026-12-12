@@ -22,6 +22,7 @@ final class MediaGridTileView: UIView {
         imageView.fadesIn = true
         imageView.contentMode = .scaleAspectFill
         imageView.onLoad = { [weak self] image in self?.fit(to: image) }
+        addPointerLift(cornerRadius: 0)
         addSubview(backdrop)
         addSubview(imageView)
 

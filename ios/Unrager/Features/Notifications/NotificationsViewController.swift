@@ -924,11 +924,61 @@ final class NotificationsViewController: UIViewController {
         updateFooter()
         load(reset: wasRefresh)
     }
+
+    private lazy var keyboardCursor = CollectionKeyboardCursor(collectionView: collectionView)
+
+    /// Arrow keys walk the rows and Return opens the one under the ring, the
+    /// same as tapping it. A field being edited keeps every key for itself, and
+    /// the mentions feed in front answers for itself while it shows.
+    override var keyCommands: [UIKeyCommand]? {
+        guard isViewLoaded, view.window != nil, !collectionView.isHidden else { return nil }
+        return [
+            traversalCommand("Notification above", UIKeyCommand.inputUpArrow, repeats: true),
+            traversalCommand("Notification below", UIKeyCommand.inputDownArrow, repeats: true),
+            traversalCommand("Notification to the left", UIKeyCommand.inputLeftArrow, repeats: true),
+            traversalCommand("Notification to the right", UIKeyCommand.inputRightArrow, repeats: true),
+            traversalCommand("Open notification", "\r"),
+        ]
+    }
+
+    private func traversalCommand(
+        _ title: String, _ input: String, repeats: Bool = false
+    ) -> UIKeyCommand {
+        let command = UIKeyCommand(title: title, action: #selector(handleTraversalKey(_:)), input: input)
+        command.wantsPriorityOverSystemBehavior = true
+        command.repeatBehavior = repeats ? .repeatable : .nonRepeatable
+        return command
+    }
+
+    /// A text field being edited keeps every key for itself.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(handleTraversalKey(_:)), view.window?.isEditingText == true { return false }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    @objc private func handleTraversalKey(_ command: UIKeyCommand) {
+        switch command.input {
+        case UIKeyCommand.inputUpArrow: keyboardCursor.move(.up)
+        case UIKeyCommand.inputDownArrow: keyboardCursor.move(.down)
+        case UIKeyCommand.inputLeftArrow: keyboardCursor.move(.left)
+        case UIKeyCommand.inputRightArrow: keyboardCursor.move(.right)
+        case "\r": openSelectedRow()
+        default: break
+        }
+    }
+
+    private func openSelectedRow() {
+        guard let indexPath = keyboardCursor.indexPath else { return }
+        keyboardCursor.clear()
+        collectionView.deselectItem(at: indexPath, animated: false)
+        collectionView.delegate?.collectionView?(collectionView, didSelectItemAt: indexPath)
+    }
 }
 
 extension NotificationsViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
+        keyboardCursor.clear()
         guard let id = dataSource.itemIdentifier(for: indexPath), let notification = items[id] else { return }
         NotificationCenterService.shared.markSeen(notification)
         if locallyRead.insert(notification.id).inserted {

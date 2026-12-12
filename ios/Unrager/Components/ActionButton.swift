@@ -26,6 +26,7 @@ final class ActionButton: UIControl {
         isAccessibilityElement = true
         accessibilityTraits = .button
         setContentCompressionResistancePriority(.required, for: .horizontal)
+        addPointerHighlight(shape: .rect(cornerRadius: 8))
     }
 
     @available(*, unavailable)

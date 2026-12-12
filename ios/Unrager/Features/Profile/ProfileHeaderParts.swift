@@ -208,6 +208,7 @@ final class ProfileFactChip: UIControl {
         accessibilityLabel = fact.spoken
         if fact.url != nil {
             accessibilityTraits = .link
+            addPointerHighlight(shape: .capsule)
             addAction(UIAction { [weak self] _ in
                 guard let self, let url = self.fact.url else { return }
                 Haptics.selection()
@@ -410,6 +411,7 @@ private final class StatTile: UIControl {
         isAccessibilityElement = true
         accessibilityTraits = opensList ? .button : .staticText
         isUserInteractionEnabled = opensList
+        if opensList { addPointerHighlight(shape: .rect(cornerRadius: DesignSystem.Radius.control)) }
     }
 
     @available(*, unavailable)

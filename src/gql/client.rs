@@ -50,6 +50,7 @@ struct SignedError {
 enum RestPayload<'a> {
     Form(&'a [(&'a str, &'a str)]),
     Query(&'a [(&'a str, &'a str)]),
+    Json(&'a Value),
 }
 
 pub struct GqlClient {
@@ -164,6 +165,7 @@ fn is_write_operation(op: Operation) -> bool {
             | Operation::CreateRetweet
             | Operation::DeleteRetweet
             | Operation::DeleteTweet
+            | Operation::CreateTweet
             | Operation::CreateBookmark
             | Operation::DeleteBookmark
     )
@@ -261,6 +263,14 @@ impl GqlClient {
         self.rest(path, RestPayload::Form(form)).await
     }
 
+    /// JSON POST to a legacy `x.com/i/api/1.1` REST endpoint (e.g.
+    /// `media/metadata/create.json`, which sets an image's alt text), signed,
+    /// bucketed and retried like [`Self::post_form_1_1`]. An empty answer is
+    /// `Value::Null`.
+    pub async fn post_json_1_1(&self, path: &str, body: &Value) -> Result<Value> {
+        self.rest(path, RestPayload::Json(body)).await
+    }
+
     /// GET of a legacy `x.com/i/api/2` REST endpoint (e.g.
     /// `notifications/device_follow.json`) with `query` as its query string,
     /// signed, bucketed and retried like [`Self::post_form_1_1`].
@@ -324,6 +334,14 @@ impl GqlClient {
                 );
                 self.http.post(&url).headers(headers).form(form)
             }
+            RestPayload::Json(body) => {
+                let mut headers = self.headers(session, "POST", path)?;
+                headers.insert(
+                    reqwest::header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/json"),
+                );
+                self.http.post(&url).headers(headers).json(body)
+            }
             RestPayload::Query(query) => self
                 .http
                 .get(&url)
@@ -353,6 +371,9 @@ impl GqlClient {
                     body: truncate(&body, 400),
                 },
             ));
+        }
+        if body.trim().is_empty() {
+            return Ok(Value::Null);
         }
         serde_json::from_str(&body).map_err(|e| {
             Error::GraphqlShape(format!(

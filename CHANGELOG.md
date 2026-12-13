@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **`unrager post` puts a whole thread up from one file, for free.** Write each post under a `## 1`, `## 2`… heading with a `Media:` line naming its images and an `Alt:` line for each, and `unrager post thread.md` checks every post against X's 280 (a link counts 23, a wide character 2), every image and every alt text before uploading anything, then posts the first and replies each one after under the one before, as X's own composer does. It goes through your browser session, so it costs nothing, unlike `tweet` and `reply` on the paid API. `--dry-run` prints the thread as it would go out; a thread that stops part way prints the `--from N --reply-to ID` that finishes it.
+
 - **The stats on your posts line up the moment a new post arrives.** They were placed once, as the post appeared, and only placed again when its counts or width changed, so when X finished laying the row out a moment later (a photo or card settling above the bar, the list placing its rows) they stayed where the first measurement put them until something else redrew them. The extension now watches where each bar sits for a short while after drawing it and whenever its post resizes, and puts the stats back at once.
 
 - **The extension sees posts on x.com again.** X's new web app now marks most timeline and profile posts as `role="article"` instead of `role="link"`, so the extension found no posts on them: the stats on your own posts (faces, rises, follows and link clicks beside the views) never drew, and Home's filter judged only quoted posts. It now recognises both, and a quoted post inside an article still counts as part of the post quoting it.

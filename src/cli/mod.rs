@@ -13,6 +13,7 @@ pub mod home;
 pub mod mentions;
 #[cfg(feature = "tui")]
 pub mod notifs;
+pub mod post;
 pub mod read;
 pub mod reply;
 pub mod search;
@@ -101,6 +102,11 @@ pub enum Command {
 
     #[command(about = "Reply to a tweet (official API, costs ~$0.01)")]
     Reply(reply::Args),
+
+    #[command(
+        about = "Post a thread from a file, images and alt text included, through your browser session (free)"
+    )]
+    Post(post::Args),
 
     #[command(about = "Manage OAuth 2.0 tokens for the write path")]
     Auth(auth::Args),

@@ -57,6 +57,7 @@ operations! {
     (CreateRetweet, "mbRO74GrOvSfRcJnlMapnQ"),
     (DeleteRetweet, "ZyZigVsNiFO6v1dEks1eWg"),
     (DeleteTweet, "nxpZCY2K-I6QoFHAHeojFQ"),
+    (CreateTweet, "l4hk8uVGvR-a8kzQ4nOhPA"),
     (CreateBookmark, "aoDbu3RHznuiSkQ9aNM67Q"),
     (DeleteBookmark, "Wlmlj2-xzyS1GN3a6cj-mQ"),
     (AboutAccountQuery, "TzOG2twZEfhr9KmClvVVqA"),

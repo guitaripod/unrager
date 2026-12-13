@@ -88,6 +88,7 @@ pub async fn run(args: Args) -> Result<()> {
     }
 
     let client = common::build_gql_client().await?;
+    client.warm_transaction_key().await;
     let handle = common::current_handle(&client).await?;
     println!("posting as @{handle}");
 

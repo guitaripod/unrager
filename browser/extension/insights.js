@@ -499,6 +499,7 @@
     takeBaseline(p);
     readStored(post.id);
     bindHover(st.controls.views, () => bars.get(bar), "overview");
+    bindHover(st.controls.likes, () => bars.get(bar), "likes");
     return st;
   }
 
@@ -585,6 +586,8 @@
         const post = { id: st.id, container: st.container };
         const controls = controlsOf(st.bar, post);
         if (controls.views !== st.controls.views) bindHover(controls.views, () => bars.get(st.bar), "overview");
+        if (controls.likes !== st.controls.likes) bindHover(controls.likes, () => bars.get(st.bar), "likes");
+        if (controls.views !== st.controls.views || controls.likes !== st.controls.likes) st.sig = "";
         st.controls = controls;
       }
       const p = postState(st.id);
@@ -951,8 +954,8 @@
         plan[chipSlot].push(chipItem("visits", a.profile_visits, `${M.full(a.profile_visits)} profile visit${a.profile_visits === 1 ? "" : "s"} from this post`, rank[2], rises.profile_visits));
       }
     }
-    if (!st.controls.views) plan.likes.push(statsItem(8));
     for (const kind of SLOTS) place(st, kind, plan[kind]);
+    placeStats(st);
     st.laid = laidKey(st);
     st.quiet = 0;
     startSettle();
@@ -981,6 +984,8 @@
       const box = parent ? parent.getBoundingClientRect() : null;
       parts.push([kind, geo.right, geo.centerY, geo.end, box && box.left, box && box.top].map((n) => (typeof n === "number" ? Math.round(n) : n)).join(","));
     }
+    const stats = st.hosts.stats;
+    if (stats && stats.isConnected) parts.push(`stats,${stats.style.left},${stats.style.top}`);
     return parts.join("|");
   }
 
@@ -1068,17 +1073,6 @@
     };
   }
 
-  /// The stats button that takes the views count's place as the card's
-  /// hover and click target when X leaves views out of a post's bar.
-  function statsItem(priority) {
-    return {
-      key: "stats",
-      priority,
-      widths: [14],
-      render: () => h("span", { class: "chip", "data-icon": "stats", title: "Show this post's stats" }, h("span", { class: "icon", html: ICONS.stats })),
-    };
-  }
-
   /// Where a control's additions start and how far they may go: just past
   /// its count (or its hover pill, when that's what ends it), up to the end
   /// of `limit` (its slot in the bar, or the post for the views line under
@@ -1118,7 +1112,8 @@
     const slot = slotOf(control, st.bar);
     const geo = geometry(control, st.bar.contains(control) ? slot : st.container || slot);
     if (!geo.visible) return drop();
-    const room = geo.end - (geo.right + LEAD) - TAIL;
+    const reserved = kind === "likes" && !st.controls.views ? 14 + ITEM_GAP + 4 : 0;
+    const room = geo.end - (geo.right + LEAD) - TAIL - reserved;
     const chosen = M.fit(items, room, ITEM_GAP);
     const shown = items.filter((item) => item.key in chosen);
     if (!shown.length) return drop();
@@ -1138,6 +1133,36 @@
     if (!parent) return;
     const box = parent.getBoundingClientRect();
     host.style.left = `${Math.round(geo.right + LEAD - box.left - parent.clientLeft + parent.scrollLeft)}px`;
+    host.style.top = `${Math.round(geo.centerY - box.top - parent.clientTop + parent.scrollTop)}px`;
+  }
+
+  /// Draws the stats button that takes the views count's place as the card's
+  /// hover and click target when X leaves views out of a post's bar.
+  function placeStats(st) {
+    const existing = st.hosts.stats;
+    const drop = () => {
+      if (existing) removeHost(existing);
+      delete st.hosts.stats;
+    };
+    const control = st.controls.likes;
+    if (st.controls.views || !control || !control.isConnected) return drop();
+    const slot = slotOf(control, st.bar);
+    const geo = geometry(control, st.bar.contains(control) ? slot : st.container || slot);
+    if (!geo.visible) return drop();
+    const likesHost = st.hosts.likes;
+    const likesBox = likesHost && likesHost.isConnected ? likesHost.getBoundingClientRect() : null;
+    const stacked = likesHost && likesHost.isConnected && likesHost.shadowRoot.querySelector(".faces");
+    const left = likesBox ? likesBox.right + (stacked ? ITEM_GAP + 4 : ITEM_GAP) : geo.right + LEAD;
+    const width = 14;
+    if (left + width > geo.end - TAIL) return drop();
+    const host = existing && existing.isConnected && existing.parentElement === slot ? existing : statsHost(st, slot);
+    if (existing && existing !== host) removeHost(existing);
+    st.hosts.stats = host;
+    applyPalette(host, st.bar);
+    const parent = host.offsetParent;
+    if (!parent) return;
+    const box = parent.getBoundingClientRect();
+    host.style.left = `${Math.round(left - box.left - parent.clientLeft + parent.scrollLeft)}px`;
     host.style.top = `${Math.round(geo.centerY - box.top - parent.clientTop + parent.scrollTop)}px`;
   }
 
@@ -1180,19 +1205,13 @@
     for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "dblclick"]) {
       host.addEventListener(type, (e) => e.stopPropagation());
     }
-    const tabOf = (e) => {
-      const stats = host.shadowRoot.querySelector('.chip[data-icon="stats"]');
-      const box = stats && stats.getBoundingClientRect();
-      const onStats = box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
-      return onStats ? "overview" : SLOT_TAB[kind];
-    };
     host.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       const current = [...bars.values()].find((s) => s.hosts[kind] === host);
       if (!current) return;
       if (card.pinned && card.trigger === host) closeCard();
-      else openCard(current, tabOf(e), host, true);
+      else openCard(current, SLOT_TAB[kind], host, true);
     });
     host.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
@@ -1201,14 +1220,64 @@
       const current = [...bars.values()].find((s) => s.hosts[kind] === host);
       if (current) openCard(current, SLOT_TAB[kind], host, true, true);
     });
-    bindHover(host, () => [...bars.values()].find((s) => s.hosts[kind] === host), tabOf);
+    bindHover(host, () => [...bars.values()].find((s) => s.hosts[kind] === host), SLOT_TAB[kind]);
+    slot.append(host);
+    return host;
+  }
+
+  /// The separate hover and click target for Overview when X has no views
+  /// count for a post: a small chart icon after the bar's other additions.
+  function statsHost(st, slot) {
+    const host = document.createElement("span");
+    host.className = "unrager-insights-slot";
+    host.dataset.kind = "stats";
+    host.setAttribute("role", "button");
+    host.setAttribute("tabindex", "0");
+    host.setAttribute("aria-label", "Show this post's stats");
+    host.setAttribute("aria-haspopup", "dialog");
+    Object.assign(host.style, {
+      position: "absolute",
+      left: "0px",
+      top: "0px",
+      transform: "translateY(-50%)",
+      zIndex: "1",
+      display: "block",
+    });
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.append(
+      h("style", { text: CLUSTER_CSS }),
+      h(
+        "span",
+        { class: "row" },
+        h("span", { class: "chip", "data-icon": "stats", title: "Show this post's stats" }, h("span", { class: "icon", html: ICONS.stats }))
+      )
+    );
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "dblclick"]) {
+      host.addEventListener(type, (e) => e.stopPropagation());
+    }
+    const current = () => [...bars.values()].find((s) => s.hosts.stats === host);
+    host.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const st = current();
+      if (!st) return;
+      if (card.pinned && card.trigger === host) closeCard();
+      else openCard(st, "overview", host, true);
+    });
+    host.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      e.stopPropagation();
+      const st = current();
+      if (st) openCard(st, "overview", host, true, true);
+    });
+    bindHover(host, current, "overview");
     slot.append(host);
     return host;
   }
 
   /// Opens the card a moment after the pointer settles on `el`, and closes
   /// it a moment after the pointer leaves both, unless it was pinned open.
-  /// `tab` may be a function of the event to pick the tab from what was hit.
   function bindHover(el, stateOf, tab) {
     if (!el || hoverBound.has(el)) return;
     hoverBound.add(el);
@@ -1217,10 +1286,9 @@
       clearTimeout(card.closeTimer);
       clearTimeout(card.openTimer);
       if (card.pinned) return;
-      const which = typeof tab === "function" ? tab(e) : tab;
       card.openTimer = setTimeout(() => {
         const st = stateOf();
-        if (st && st.bar.isConnected) openCard(st, which, el, false);
+        if (st && st.bar.isConnected) openCard(st, tab, el, false);
       }, card.el && card.host.isConnected && !card.host.hidden ? 60 : HOVER_OPEN_MS);
     });
     el.addEventListener("pointerleave", () => {

@@ -67,6 +67,7 @@
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5S21.5 12 21.5 12s-3.4 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    stats: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V4M19 20v-8M3 20h18"/></svg>',
     verified:
       '<svg viewBox="0 0 22 22" aria-hidden="true" class="tick"><path d="M20.4 11c0-1.4-.8-2.6-2-3.2.4-1.3.1-2.8-.9-3.7-1-1-2.4-1.3-3.7-.9C13.2 2 12 1.2 11 1.2S8.8 2 8.2 3.2c-1.3-.4-2.8-.1-3.7.9-1 1-1.3 2.4-.9 3.7C2.4 8.4 1.6 9.6 1.6 11s.8 2.6 2 3.2c-.4 1.3-.1 2.8.9 3.7 1 1 2.4 1.3 3.7.9.6 1.2 1.8 2 3.2 2s2.6-.8 3.2-2c1.3.4 2.8.1 3.7-.9 1-1 1.3-2.4.9-3.7 1.2-.6 2-1.8 2-3.2z"/><path class="check" d="M9.6 14.6l-3-3 1.4-1.4 1.6 1.6 4.4-4.8 1.5 1.4z"/></svg>',
   };
@@ -580,7 +581,7 @@
     const dirty = [];
     let countsChanged = false;
     for (const st of bars.values()) {
-      if (Object.values(st.controls).some((control) => !control.isConnected) || !st.controls.views) {
+      if (Object.values(st.controls).some((control) => !control.isConnected)) {
         const post = { id: st.id, container: st.container };
         const controls = controlsOf(st.bar, post);
         if (controls.views !== st.controls.views) bindHover(controls.views, () => bars.get(st.bar), "overview");
@@ -950,6 +951,7 @@
         plan[chipSlot].push(chipItem("visits", a.profile_visits, `${M.full(a.profile_visits)} profile visit${a.profile_visits === 1 ? "" : "s"} from this post`, rank[2], rises.profile_visits));
       }
     }
+    if (!st.controls.views) plan.likes.push(statsItem(8));
     for (const kind of SLOTS) place(st, kind, plan[kind]);
     st.laid = laidKey(st);
     st.quiet = 0;
@@ -1066,6 +1068,17 @@
     };
   }
 
+  /// The stats button that takes the views count's place as the card's
+  /// hover and click target when X leaves views out of a post's bar.
+  function statsItem(priority) {
+    return {
+      key: "stats",
+      priority,
+      widths: [14],
+      render: () => h("span", { class: "chip", "data-icon": "stats", title: "Show this post's stats" }, h("span", { class: "icon", html: ICONS.stats })),
+    };
+  }
+
   /// Where a control's additions start and how far they may go: just past
   /// its count (or its hover pill, when that's what ends it), up to the end
   /// of `limit` (its slot in the bar, or the post for the views line under
@@ -1167,13 +1180,19 @@
     for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "dblclick"]) {
       host.addEventListener(type, (e) => e.stopPropagation());
     }
+    const tabOf = (e) => {
+      const stats = host.shadowRoot.querySelector('.chip[data-icon="stats"]');
+      const box = stats && stats.getBoundingClientRect();
+      const onStats = box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+      return onStats ? "overview" : SLOT_TAB[kind];
+    };
     host.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       const current = [...bars.values()].find((s) => s.hosts[kind] === host);
       if (!current) return;
       if (card.pinned && card.trigger === host) closeCard();
-      else openCard(current, SLOT_TAB[kind], host, true);
+      else openCard(current, tabOf(e), host, true);
     });
     host.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
@@ -1182,13 +1201,14 @@
       const current = [...bars.values()].find((s) => s.hosts[kind] === host);
       if (current) openCard(current, SLOT_TAB[kind], host, true, true);
     });
-    bindHover(host, () => [...bars.values()].find((s) => s.hosts[kind] === host), SLOT_TAB[kind]);
+    bindHover(host, () => [...bars.values()].find((s) => s.hosts[kind] === host), tabOf);
     slot.append(host);
     return host;
   }
 
   /// Opens the card a moment after the pointer settles on `el`, and closes
   /// it a moment after the pointer leaves both, unless it was pinned open.
+  /// `tab` may be a function of the event to pick the tab from what was hit.
   function bindHover(el, stateOf, tab) {
     if (!el || hoverBound.has(el)) return;
     hoverBound.add(el);
@@ -1197,9 +1217,10 @@
       clearTimeout(card.closeTimer);
       clearTimeout(card.openTimer);
       if (card.pinned) return;
+      const which = typeof tab === "function" ? tab(e) : tab;
       card.openTimer = setTimeout(() => {
         const st = stateOf();
-        if (st && st.bar.isConnected) openCard(st, tab, el, false);
+        if (st && st.bar.isConnected) openCard(st, which, el, false);
       }, card.el && card.host.isConnected && !card.host.hidden ? 60 : HOVER_OPEN_MS);
     });
     el.addEventListener("pointerleave", () => {

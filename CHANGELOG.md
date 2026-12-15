@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Your posts on x.com keep their stats hover card now that X has taken the views count out of the action bar.** When X leaves views out of a post's bar, a small stats icon sits beside the counts as the hover and click target that opens the same card (still Overview on hover, while faces open Likes and Reposts as before), and it is drawn even when unrager's server has nothing to show yet.
+
 - **Closing a full-screen video no longer freezes the app for a moment.** Handing the audio back to the app that was playing before it is a round trip to the audio server, and that trip ran on the main thread from the middle of the dismissal: hang reports from the phone show the run loop parked in it for 762 ms, with the view already gone from the screen. The hand-back now happens off the main thread and coalesces with whatever the next request asks for, so a video closed just before another opened still ends on the right session.
 
 - **`unrager post` puts a whole thread up from one file, for free.** Write each post under a `## 1`, `## 2`… heading with a `Media:` line naming its images and an `Alt:` line for each, and `unrager post thread.md` checks every post against X's 280 (a link counts 23, a wide character 2), every image and every alt text before uploading anything, then posts the first and replies each one after under the one before, as X's own composer does. It goes through your browser session, so it costs nothing, unlike `tweet` and `reply` on the paid API. `--dry-run` prints the thread as it would go out; a thread that stops part way prints the `--from N --reply-to ID` that finishes it.

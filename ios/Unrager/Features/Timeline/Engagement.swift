@@ -43,6 +43,7 @@ enum Engagement {
         let shown = cell?.tweetID == tweet.restID ? cell : nil
         let before = shown?.engagement(kind) ?? modelState(kind, of: tweet)
         let target = !before.on
+        shown?.reactToEngagement(kind, on: target)
         shown?.applyEngagement(kind, on: target, count: max(0, before.count + (target ? 1 : -1)))
         weak var weakCell = shown
         weak var weakHost = host

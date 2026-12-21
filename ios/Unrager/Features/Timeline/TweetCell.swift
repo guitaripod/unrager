@@ -791,6 +791,15 @@ final class TweetCell: UICollectionViewCell {
         }
     }
 
+    /// Animates the control for `kind` for a toggle the user just made.
+    func reactToEngagement(_ kind: Engagement.Kind, on: Bool) {
+        switch kind {
+        case .like: likeButton.react(turningOn: on)
+        case .repost: retweetButton.react(turningOn: on)
+        case .bookmark: bookmarkButton.react(turningOn: on)
+        }
+    }
+
     func applyEngagement(_ kind: Engagement.Kind, on: Bool, count: Int) {
         switch kind {
         case .like: applyLike(favorited: on, count: count)

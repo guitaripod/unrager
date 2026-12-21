@@ -36,6 +36,7 @@ final class ActionButton: UIControl {
     /// left nil or equal is not touched, so rebinding a row to a post that looks
     /// the same does no work.
     func set(title newTitle: String, image: UIImage? = nil, tint: UIColor? = nil) {
+        rollTitleIfAsked(changed: newTitle != title)
         if newTitle != title {
             title = newTitle
             titleLabel.text = newTitle
@@ -48,6 +49,38 @@ final class ActionButton: UIControl {
             titleLabel.textColor = tint
             iconView.tintColor = tint
         }
+    }
+
+    /// Answers a tap that turned the control on or off: the symbol springs and
+    /// the count about to change rolls up or down. Called just before `set`, on
+    /// layers only, so a row bound while scrolling never animates.
+    func react(turningOn: Bool) {
+        guard window != nil, !UIAccessibility.isReduceMotionEnabled else { return }
+        let spring = CASpringAnimation(keyPath: "transform.scale")
+        spring.fromValue = turningOn ? 0.55 : 0.8
+        spring.toValue = 1
+        spring.mass = 0.6
+        spring.stiffness = 320
+        spring.damping = turningOn ? 9 : 16
+        spring.duration = spring.settlingDuration
+        iconView.layer.add(spring, forKey: "react")
+        pendingRoll = turningOn ? .fromTop : .fromBottom
+    }
+
+    /// The way the next count to change rolls in; one that reads the same
+    /// ("15K" after one more like) stays put.
+    private var pendingRoll: CATransitionSubtype?
+
+    private func rollTitleIfAsked(changed: Bool) {
+        guard let subtype = pendingRoll else { return }
+        pendingRoll = nil
+        guard changed else { return }
+        let roll = CATransition()
+        roll.type = .push
+        roll.subtype = subtype
+        roll.duration = 0.22
+        roll.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        titleLabel.layer.add(roll, forKey: "react")
     }
 
     /// Re-resolves the count's font after a text-size change.

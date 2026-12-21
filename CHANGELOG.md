@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **A like, repost or bookmark answers the tap.** The icon springs and its count rolls up or down; a count that reads the same afterwards (15K after one more like) stays still.
+
 - **Posts that come back to the screen cost the feed less.** A post's height is remembered by its content and width, so scrolling back to it, or a refresh carrying it over, no longer solves its layout again on the main thread. The animation shown while the filter gathers posts also compiles its shader in the background: hang reports from the phone showed the app held for 287 ms while it compiled.
 
 - **Opening a video full screen carries on from the frame in the feed.** The full-screen player used to load the clip a second time and start it over from black. The row now lends its own player, with everything it has buffered, so the picture and the position move over, and closing hands them back: the clip goes on in the feed from where full screen left it, or from the start when it had finished. The sound button on an inline clip also answers with a tick and a morphing icon.

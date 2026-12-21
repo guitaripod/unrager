@@ -273,24 +273,23 @@ final class ProfileFactsView: UIView {
         setNeedsLayout()
     }
 
-    /// Lays the capsules out in rows within `width`; returns the height used.
+    /// Lays the capsules out in rows within `width`, all as tall as the tallest
+    /// (one with a flag in it) so a row reads as one line; returns the height used.
     @discardableResult
     private func flow(width: CGFloat, apply: Bool) -> CGFloat {
         guard width > 0, !chips.isEmpty else { return 0 }
         var x: CGFloat = 0
         var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        for chip in chips {
-            var size = chip.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-            size.width = min(size.width, width)
+        let sizes = chips.map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize) }
+        let rowHeight = sizes.map(\.height).max() ?? 0
+        for (chip, fitted) in zip(chips, sizes) {
+            let size = CGSize(width: min(fitted.width, width), height: rowHeight)
             if x > 0, x + size.width > width {
                 x = 0
                 y += rowHeight + Self.spacing
-                rowHeight = 0
             }
             if apply { chip.frame = CGRect(origin: CGPoint(x: x, y: y), size: size) }
             x += size.width + Self.spacing
-            rowHeight = max(rowHeight, size.height)
         }
         return y + rowHeight
     }

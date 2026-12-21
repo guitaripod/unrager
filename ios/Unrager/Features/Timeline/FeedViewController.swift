@@ -23,6 +23,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
     private var headerSizeObserver: NSKeyValueObservation?
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
     private let skeleton = FeedSkeletonView()
+    private var showsSkeleton = false
     private var contentSizeObservation: NSKeyValueObservation?
     /// Until when rows coming on screen glide in one after another: set when a
     /// list that was empty first fills, so the first posts arrive as a wave
@@ -30,6 +31,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
     private var entranceUntil: CFTimeInterval = 0
     private let collectingLabel = UILabel()
     private var collectingStorage: MetalCollectingView?
+    private var showsCollecting = false
     /// Built only when the filter's collect-then-show phase actually runs: it
     /// owns a Metal device and compiles its shader, which feeds that never
     /// collect (profiles, search, bookmarks) have no reason to pay for.
@@ -66,6 +68,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
     /// controls, or just under the bar when it would run into them.
     private var freshnessInBar: NSLayoutConstraint!
     private var freshnessUnderBar: NSLayoutConstraint!
+    private var freshnessCentre: NSLayoutConstraint!
     /// Set between drag-begin and the feed coming to rest. No inline video plays
     /// while scrolling, so `AVPlayer` allocation/decode never lands on the scroll
     /// path — the source of the start-of-scroll frame spike.
@@ -671,8 +674,9 @@ class FeedViewController: UIViewController, TweetActionHandling {
             equalTo: view.safeAreaLayoutGuide.topAnchor, constant: -Self.navBarCentreInset)
         freshnessUnderBar = freshnessPill.topAnchor.constraint(
             equalTo: view.safeAreaLayoutGuide.topAnchor, constant: DesignSystem.Spacing.s)
+        freshnessCentre = freshnessPill.centerXAnchor.constraint(equalTo: view.centerXAnchor)
         NSLayoutConstraint.activate([
-            freshnessPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            freshnessCentre,
             freshnessInBar,
             freshnessLabel.topAnchor.constraint(equalTo: freshnessPill.contentView.topAnchor, constant: DesignSystem.Spacing.xs),
             freshnessLabel.bottomAnchor.constraint(equalTo: freshnessPill.contentView.bottomAnchor, constant: -DesignSystem.Spacing.xs),
@@ -1146,17 +1150,23 @@ class FeedViewController: UIViewController, TweetActionHandling {
     private func showSkeleton() {
         loadingIndicator.stopAnimating()
         collectingLabel.isHidden = true
-        guard skeleton.isHidden else { return }
+        guard !showsSkeleton else { return }
+        showsSkeleton = true
         positionSkeleton()
-        skeleton.alpha = 0
+        if skeleton.isHidden { skeleton.alpha = 0 }
         skeleton.isHidden = false
-        UIView.animate(withDuration: 0.25) { self.skeleton.alpha = 1 }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState]) { self.skeleton.alpha = 1 }
     }
 
+    /// Dissolves the placeholders while the first posts rise through them.
     private func hideSkeleton() {
-        guard !skeleton.isHidden else { return }
-        skeleton.layer.removeAllAnimations()
-        skeleton.isHidden = true
+        guard showsSkeleton else { return }
+        showsSkeleton = false
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+            self.skeleton.alpha = 0
+        } completion: { _ in
+            if !self.showsSkeleton { self.skeleton.isHidden = true }
+        }
     }
 
     /// Puts the placeholders just under the header (a profile's, say), or at
@@ -1191,18 +1201,26 @@ class FeedViewController: UIViewController, TweetActionHandling {
         if let progress = viewModel.collectingProgress.value {
             collectingView.update(collected: progress, target: TimelineViewModel.targetSurvivors)
         }
-        if collectingView.isHidden {
-            collectingView.isHidden = false
-            collectingView.start()
-        }
+        guard !showsCollecting else { return }
+        showsCollecting = true
+        if collectingView.isHidden { collectingView.alpha = 0 }
+        collectingView.isHidden = false
+        collectingView.start()
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState]) { self.collectingView.alpha = 1 }
     }
 
-    /// Tears down the Metal collecting state — pauses its display link so it
-    /// draws nothing while hidden.
+    /// Dissolves the collecting state under the arriving posts, then pauses its
+    /// display link so it draws nothing while hidden.
     private func hideCollecting() {
-        guard let collectingStorage, !collectingStorage.isHidden else { return }
-        collectingStorage.isHidden = true
-        collectingStorage.stop()
+        guard let collectingStorage, showsCollecting else { return }
+        showsCollecting = false
+        UIView.animate(withDuration: 0.35, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+            collectingStorage.alpha = 0
+        } completion: { [weak self] _ in
+            guard self?.showsCollecting != true else { return }
+            collectingStorage.isHidden = true
+            collectingStorage.stop()
+        }
     }
 
     /// While collect-then-show filtering is gathering a batch, replaces the bare
@@ -1302,25 +1320,37 @@ class FeedViewController: UIViewController, TweetActionHandling {
         scheduleFreshnessHide()
     }
 
-    /// Centres the pill in the navigation bar when the bar has no title of its
-    /// own and the pill clears the bar's leading controls (the sidebar button
-    /// and Home's title menu after it) by the same margin on both sides;
+    /// Centres the pill in the gap between the navigation bar's controls when
+    /// the bar has no title of its own and the gap is wide enough;
     /// otherwise (a titled screen, a large text size, the longer
     /// failure note) it hangs just under the bar, over the top of the list.
     private func placeFreshnessPill() {
         freshnessUnderBar.isActive = false
         freshnessInBar.isActive = true
+        let gap = navigationBarGap()
+        freshnessCentre.constant = (gap.lowerBound + gap.upperBound) / 2 - view.bounds.midX
         view.layoutIfNeeded()
         let titled = !(navigationItem.title ?? "").isEmpty || navigationItem.titleView != nil
-        var leadingEdge = view.safeAreaInsets.left + DesignSystem.Spacing.l
-        if let control = navigationItem.leftBarButtonItems?.last(where: { $0.customView != nil })?.customView, control.window != nil {
-            leadingEdge = control.convert(control.bounds, to: view).maxX + DesignSystem.Spacing.s
-        }
-        let room = view.bounds.width - 2 * leadingEdge
-        guard titled || freshnessPill.bounds.width > room else { return }
+        guard titled || freshnessPill.bounds.width > gap.upperBound - gap.lowerBound else { return }
+        freshnessCentre.constant = 0
         freshnessInBar.isActive = false
         freshnessUnderBar.isActive = true
         view.layoutIfNeeded()
+    }
+
+    /// The free stretch of the navigation bar between the controls on its left
+    /// and those on its right, with a margin off each.
+    private func navigationBarGap() -> ClosedRange<CGFloat> {
+        let items = (navigationItem.leftBarButtonItems ?? []) + (navigationItem.rightBarButtonItems ?? [])
+        let frames = items.filter { !$0.isHidden }.compactMap { item -> CGRect? in
+            if let control = item.customView, control.window != nil { return control.convert(control.bounds, to: view) }
+            return item.frame(in: view)
+        }.filter { !$0.isEmpty }
+        let middle = view.bounds.midX
+        let margin = DesignSystem.Spacing.m
+        let left = frames.filter { $0.midX < middle }.map(\.maxX).max() ?? view.safeAreaInsets.left
+        let right = frames.filter { $0.midX >= middle }.map(\.minX).min() ?? view.bounds.width - view.safeAreaInsets.right
+        return left + margin...max(left + margin, right - margin)
     }
 
     /// Fades the freshness pill out ~3s after it shows, so it reads as a brief

@@ -257,6 +257,7 @@ final class TweetCell: UICollectionViewCell {
                 target, withHorizontalFittingPriority: .required,
                 verticalFittingPriority: .fittingSizeLevel).height)
             measuredHeight = (width, height)
+            rememberHeight(height, forWidth: width)
             return height
         }
     }
@@ -1118,7 +1119,6 @@ final class TweetCell: UICollectionViewCell {
         column.spacing = DesignSystem.Spacing.s
         column.setCustomSpacing(DesignSystem.Spacing.xs, after: repostRow)
         column.setCustomSpacing(DesignSystem.Spacing.xs, after: replyCaption)
-        column.setCustomSpacing(DesignSystem.Spacing.xs, after: bodyView)
         column.setCustomSpacing(DesignSystem.Spacing.xs, after: actionBar)
 
         contentView.addManaged(column)

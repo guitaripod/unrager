@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Loading gives way to posts smoothly, and the feed's edges are tidier.** The grey placeholders and the gathering animation dissolve into the first posts instead of vanishing. The "updated 2m ago" pill sits in the free space between the bar's buttons, a thread no longer draws a stray line under its bar, a post's text has the same room above its picture as everything else, and the capsules on a profile are all the same height.
+
 - **A like, repost or bookmark answers the tap.** The icon springs and its count rolls up or down; a count that reads the same afterwards (15K after one more like) stays still.
 
 - **Posts that come back to the screen cost the feed less.** A post's height is remembered by its content and width, so scrolling back to it, or a refresh carrying it over, no longer solves its layout again on the main thread. The animation shown while the filter gathers posts also compiles its shader in the background: hang reports from the phone showed the app held for 287 ms while it compiled.

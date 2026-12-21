@@ -301,7 +301,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
             var config = UICollectionLayoutListConfiguration(appearance: .plain)
-            config.separatorConfiguration.bottomSeparatorInsets = .init(top: 0, leading: 72, bottom: 0, trailing: 0)
+            config.showsSeparators = false
             config.backgroundColor = .clear
             config.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
                 self?.leadingSwipeActions(at: indexPath)

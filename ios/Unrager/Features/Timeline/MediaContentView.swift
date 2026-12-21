@@ -57,6 +57,9 @@ final class MediaContentView: UIView {
     /// feed can decide which one to autoplay at rest.
     var hasVideo: Bool { player != nil && activeView === player }
 
+    /// The inline player on show, for full screen to grow out of and borrow from.
+    var videoView: MediaPlayerView? { hasVideo ? player : nil }
+
     func playVideo() { if hasVideo { player?.play() } }
     func pauseVideo() { player?.pause() }
     /// Frees the inline player's decoder and buffer once the row leaves the

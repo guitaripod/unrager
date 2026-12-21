@@ -334,6 +334,8 @@ final class TweetCell: UICollectionViewCell {
     /// The exact tapped photo tile, so the zoom grows from that image (not the
     /// whole grid) when a tweet has several pictures.
     func mediaSourceView(at index: Int) -> UIView? { mediaContent.photoSourceView(at: index) }
+    /// The post's own inline clip, when it has one on show.
+    var videoView: MediaPlayerView? { mediaContent.videoView }
     func pauseVideo() {
         mediaContent.pauseVideo()
         quotedPost.pauseVideo()

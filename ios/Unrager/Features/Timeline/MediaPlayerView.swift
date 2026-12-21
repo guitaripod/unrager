@@ -33,6 +33,9 @@ final class MediaPlayerView: UIView {
     private nonisolated(unsafe) var loopObserver: (any NSObjectProtocol)?
     private var aspectConstraint: NSLayoutConstraint?
     private var frameRatio: CGFloat = 16.0 / 9.0
+    /// Set while the full-screen player has this clip's `AVPlayer`: the feed
+    /// going quiet behind it must not pause what is being watched.
+    private(set) var isLent = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -71,6 +74,7 @@ final class MediaPlayerView: UIView {
         config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
         config.background.backgroundColor = UIColor.black.withAlphaComponent(0.5)
         config.baseForegroundColor = .white
+        config.symbolContentTransition = UISymbolContentTransition(.replace)
         muteButton.configuration = config
         muteButton.translatesAutoresizingMaskIntoConstraints = false
         muteButton.isHidden = true
@@ -95,6 +99,7 @@ final class MediaPlayerView: UIView {
     /// player, and switches the audio session to `.playback` so sound is audible
     /// even with the ring switch on — or, muting again, back to the passive one.
     private func toggleMute() {
+        Haptics.selection()
         Self.audioEnabled.toggle()
         if Self.audioEnabled { MediaAudioSession.activatePlayback() } else { MediaAudioSession.deactivate() }
         player?.isMuted = !Self.audioEnabled
@@ -184,26 +189,69 @@ final class MediaPlayerView: UIView {
     /// Lazily creates the player on first call (off the scroll path), loops
     /// forever, plays muted. Cheap to call repeatedly — resumes an existing player.
     func play() {
-        guard let url = pendingVideoURL else { return }
+        guard !isLent, let player = livePlayer() else { return }
         if Self.audioEnabled, !isGIF { MediaAudioSession.activatePlayback() }
-        if player == nil {
-            let player = AVPlayer(url: url)
-            player.isMuted = isGIF || !Self.audioEnabled
-            player.actionAtItemEnd = .none
-            self.player = player
-            playerLayer.player = player
-            observeReadiness(of: player)
-            loopObserver = NotificationCenter.default.addObserver(
-                forName: .AVPlayerItemDidPlayToEndTime,
-                object: player.currentItem, queue: .main) { [weak player] _ in
-                player?.seek(to: .zero)
-                player?.play()
-            }
-        }
-        player?.play()
+        player.play()
     }
 
-    func pause() { player?.pause() }
+    /// The clip's player, made the first time it is needed.
+    private func livePlayer() -> AVPlayer? {
+        if let player { return player }
+        guard let url = pendingVideoURL else { return nil }
+        let made = AVPlayer(url: url)
+        player = made
+        playerLayer.player = made
+        observeReadiness(of: made)
+        playInline(made)
+        return made
+    }
+
+    /// Sets `player` up the way a clip plays in a row: looping, and as loud as
+    /// the session's inline sound allows.
+    private func playInline(_ player: AVPlayer) {
+        player.isMuted = isGIF || !Self.audioEnabled
+        player.actionAtItemEnd = .none
+        loopObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: player.currentItem, queue: .main) { [weak player] _ in
+            player?.seek(to: .zero)
+            player?.play()
+        }
+    }
+
+    private func stopLooping() {
+        if let loopObserver { NotificationCenter.default.removeObserver(loopObserver) }
+        loopObserver = nil
+    }
+
+    func pause() {
+        guard !isLent else { return }
+        player?.pause()
+    }
+
+    /// Hands the clip's own player to the full-screen one, so the video goes on
+    /// from the frame on screen with everything it has buffered, instead of a
+    /// second player starting over from black. The row keeps drawing it until
+    /// it comes back through `takeBack(_:)`.
+    func lendPlayer() -> AVPlayer? {
+        guard !isLent, let player = livePlayer() else { return nil }
+        isLent = true
+        stopLooping()
+        return player
+    }
+
+    /// Returns a lent player to the row, which plays on from where full screen
+    /// left off. A row that has moved on to another post in the meantime has
+    /// let go of it already, and leaves it alone.
+    func takeBack(_ returned: AVPlayer) {
+        guard isLent, returned === player else { return }
+        isLent = false
+        playInline(returned)
+        if let item = returned.currentItem, item.duration.isNumeric,
+           returned.currentTime().seconds > item.duration.seconds - 0.1 {
+            returned.seek(to: .zero)
+        }
+    }
 
     /// Fades the poster only once the layer has a decoded frame to show (a
     /// player that is merely `readyToPlay` may still be buffering on a slow
@@ -243,9 +291,9 @@ final class MediaPlayerView: UIView {
         displayObservation = nil
         statusObservation?.invalidate()
         statusObservation = nil
-        if let loopObserver { NotificationCenter.default.removeObserver(loopObserver) }
-        loopObserver = nil
-        player?.pause()
+        stopLooping()
+        if !isLent { player?.pause() }
+        isLent = false
         player = nil
         playerLayer.player = nil
         poster.layer.removeAllAnimations()

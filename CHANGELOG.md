@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Opening a video full screen carries on from the frame in the feed.** The full-screen player used to load the clip a second time and start it over from black. The row now lends its own player, with everything it has buffered, so the picture and the position move over, and closing hands them back: the clip goes on in the feed from where full screen left it, or from the start when it had finished. The sound button on an inline clip also answers with a tick and a morphing icon.
+
 - **Your posts on x.com keep their stats hover card now that X has taken the views count out of the action bar.** When X leaves views out of a post's bar, a small chart icon sits a little apart from the likers' faces and other additions as its own hover and click target for Overview, while hovering the like count or the faces beside it opens Likes (and reposts faces still open Reposts); the icon is drawn even when unrager's server has nothing to show yet.
 
 - **Closing a full-screen video no longer freezes the app for a moment.** Handing the audio back to the app that was playing before it is a round trip to the audio server, and that trip ran on the main thread from the middle of the dismissal: hang reports from the phone show the run loop parked in it for 762 ms, with the view already gone from the screen. The hand-back now happens off the main thread and coalesces with whatever the next request asks for, so a video closed just before another opened still ends on the right session.

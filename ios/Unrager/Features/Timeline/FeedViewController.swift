@@ -687,8 +687,10 @@ class FeedViewController: UIViewController, TweetActionHandling {
         if let video = tweet.media.enumerated().first(where: { $0.element.isVideo }) {
             let url = video.element.videoURL.flatMap(URL.init)
                 ?? AppEnvironment.shared.api.mediaURL(tweetID: tweet.restID, index: video.offset)
+            presentFullScreenVideo(url, isGIF: video.element.kind == .animatedGif, from: cell(for: tweet)?.videoView) { [weak self] in
+                self?.settleVideoPlayback()
+            }
             pauseAllVideos()
-            presentFullScreenVideo(url, isGIF: video.element.kind == .animatedGif)
             return
         }
         let photoIndices = tweet.media.enumerated().compactMap { index, media -> Int? in

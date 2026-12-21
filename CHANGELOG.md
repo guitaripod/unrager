@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Posts that come back to the screen cost the feed less.** A post's height is remembered by its content and width, so scrolling back to it, or a refresh carrying it over, no longer solves its layout again on the main thread. The animation shown while the filter gathers posts also compiles its shader in the background: hang reports from the phone showed the app held for 287 ms while it compiled.
+
 - **Opening a video full screen carries on from the frame in the feed.** The full-screen player used to load the clip a second time and start it over from black. The row now lends its own player, with everything it has buffered, so the picture and the position move over, and closing hands them back: the clip goes on in the feed from where full screen left it, or from the start when it had finished. The sound button on an inline clip also answers with a tick and a morphing icon.
 
 - **Your posts on x.com keep their stats hover card now that X has taken the views count out of the action bar.** When X leaves views out of a post's bar, a small chart icon sits a little apart from the likers' faces and other additions as its own hover and click target for Overview, while hovering the like count or the faces beside it opens Likes (and reposts faces still open Reposts); the icon is drawn even when unrager's server has nothing to show yet.

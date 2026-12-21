@@ -1,3 +1,4 @@
+import os
 import UIKit
 import MetalKit
 import simd
@@ -161,7 +162,8 @@ private final class CollectingRenderer: NSObject, MTKViewDelegate {
     var targetProgress: Float = 0
 
     private let commandQueue: any MTLCommandQueue
-    private var pipeline: (any MTLRenderPipelineState)?
+    /// Nil until the shader has compiled, and until then nothing is drawn.
+    private let pipeline = OSAllocatedUnfairLock<(any MTLRenderPipelineState)?>(uncheckedState: nil)
     private var startTime = CFAbsoluteTimeGetCurrent()
     private var easedProgress: Float = 0
     private var uniforms = CollectingUniforms()
@@ -170,7 +172,7 @@ private final class CollectingRenderer: NSObject, MTKViewDelegate {
         guard let queue = device.makeCommandQueue() else { return nil }
         commandQueue = queue
         super.init()
-        buildPipeline(device: device, pixelFormat: pixelFormat)
+        Self.buildPipeline(device: device, pixelFormat: pixelFormat, into: pipeline)
     }
 
     func setPalette(accent: UIColor, background: UIColor, isDark: Bool) {
@@ -179,19 +181,27 @@ private final class CollectingRenderer: NSObject, MTKViewDelegate {
         uniforms.isDark = isDark ? 1 : 0
     }
 
-    private func buildPipeline(device: any MTLDevice, pixelFormat: MTLPixelFormat) {
-        guard let library = try? device.makeLibrary(source: CollectingShader.source, options: nil) else { return }
-        let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = library.makeFunction(name: "collecting_vertex")
-        descriptor.fragmentFunction = library.makeFunction(name: "collecting_fragment")
-        descriptor.colorAttachments[0].pixelFormat = pixelFormat
-        pipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
+    /// Compiles the shader away from the main thread, which it held for a
+    /// quarter of a second on a cold launch, right as the feed appeared.
+    private nonisolated static func buildPipeline(
+        device: any MTLDevice, pixelFormat: MTLPixelFormat,
+        into slot: OSAllocatedUnfairLock<(any MTLRenderPipelineState)?>
+    ) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let library = try? device.makeLibrary(source: CollectingShader.source, options: nil) else { return }
+            let descriptor = MTLRenderPipelineDescriptor()
+            descriptor.vertexFunction = library.makeFunction(name: "collecting_vertex")
+            descriptor.fragmentFunction = library.makeFunction(name: "collecting_fragment")
+            descriptor.colorAttachments[0].pixelFormat = pixelFormat
+            guard let made = try? device.makeRenderPipelineState(descriptor: descriptor) else { return }
+            slot.withLockUnchecked { $0 = made }
+        }
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        guard let pipeline,
+        guard let pipeline = pipeline.withLockUnchecked({ $0 }),
               let drawable = view.currentDrawable,
               let descriptor = view.currentRenderPassDescriptor,
               let buffer = commandQueue.makeCommandBuffer(),

@@ -247,6 +247,10 @@ final class TweetCell: UICollectionViewCell {
     /// stretched into the content.
     func fittedHeight(forWidth width: CGFloat) -> CGFloat {
         if let measuredHeight, measuredHeight.width == width { return measuredHeight.height }
+        if let known = heightKey.flatMap({ Self.knownHeights[KnownHeight(content: $0, width: width)] }) {
+            measuredHeight = (width, known)
+            return known
+        }
         let target = CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)
         return PerfProbe.time("measure") {
             let height = ceil(contentView.systemLayoutSizeFitting(
@@ -257,12 +261,38 @@ final class TweetCell: UICollectionViewCell {
         }
     }
 
+    /// What the row's height depends on, or nil for a row whose height other
+    /// things decide (open stats, a poll or a Space).
+    private var heightKey: TweetRowHeightKey?
+
+    private struct KnownHeight: Hashable {
+        let content: TweetRowHeightKey
+        let width: CGFloat
+    }
+
+    /// Heights measured by any row, so a post that comes back (scrolled to
+    /// again, or carried over by a refresh) takes its height from here instead
+    /// of having its constraints solved once more: that solve was the larger
+    /// half of what a refresh landing in the feed held the main thread for.
+    private static var knownHeights: [KnownHeight: CGFloat] = [:]
+    private static let knownHeightsLimit = 4000
+
+    private func rememberHeight(_ height: CGFloat, forWidth width: CGFloat) {
+        guard let heightKey else { return }
+        if Self.knownHeights.count >= Self.knownHeightsLimit { Self.knownHeights.removeAll(keepingCapacity: true) }
+        Self.knownHeights[KnownHeight(content: heightKey, width: width)] = height
+    }
+
+    /// Forgets every remembered height, for a test that times a fresh measure.
+    static func forgetKnownHeights() { knownHeights.removeAll() }
+
     /// The height this row last measured, and the width it measured at.
     private var measuredHeight: (width: CGFloat, height: CGFloat)?
 
     override func invalidateIntrinsicContentSize() {
         super.invalidateIntrinsicContentSize()
         measuredHeight = nil
+        heightKey = nil
     }
 
     override func layoutSubviews() {
@@ -284,6 +314,7 @@ final class TweetCell: UICollectionViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         measuredHeight = nil
+        heightKey = nil
         tweetID = nil
         boundTweet = nil
         avatar.cancel()
@@ -413,6 +444,11 @@ final class TweetCell: UICollectionViewCell {
         pendingEmoji = TwemojiText.uncachedEmoji(
             in: [tweet.author.name, body.string] + tweet.quoteChain.flatMap { [$0.author.name, $0.text] })
         boundSeen = seen
+        heightKey = stats != nil ? nil : TweetRowHeightKey(
+            tweet: tweet, body: body.string, caption: replyCaption.isHidden ? nil : replyCaption.attributedText?.string,
+            repost: repostText, bodyLines: bodyView.numberOfLines, indent: indentLevel, contentWidth: contentWidth,
+            imagesEnabled: imagesEnabled, card: showsCardSurface, awaitedEmoji: pendingEmoji.count,
+            category: traitCollection.preferredContentSizeCategory)
         isAccessibilityElement = true
     }
 

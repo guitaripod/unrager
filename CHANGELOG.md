@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Settings shows your picture, and its pages match.** The account card carries the account's avatar and name from the first frame, also while the server is offline. The Rage filter page is laid out in the same cards as the rest of Settings, with the built-in rules dimmed when the strictness leaves them out. What's new lines its bullets up at every text size, and both pages scroll under the bars instead of stopping short of them.
+
 - **Loading gives way to posts smoothly, and the feed's edges are tidier.** The grey placeholders and the gathering animation dissolve into the first posts instead of vanishing. The "updated 2m ago" pill sits in the free space between the bar's buttons, a thread no longer draws a stray line under its bar, a post's text has the same room above its picture as everything else, and the capsules on a profile are all the same height.
 
 - **A like, repost or bookmark answers the tap.** The icon springs and its count rolls up or down; a count that reads the same afterwards (15K after one more like) stays still.

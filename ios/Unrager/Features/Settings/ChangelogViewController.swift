@@ -24,7 +24,7 @@ final class ChangelogViewController: UIViewController {
 
         scrollView.alwaysBounceVertical = true
         view.addManaged(scrollView)
-        scrollView.pinEdges(to: makeContentGuide(), safeAreaOf: view)
+        scrollView.pinEdges(to: makeContentGuide())
         stack.axis = .vertical
         stack.alignment = .fill
         stack.spacing = 0
@@ -188,10 +188,12 @@ final class ChangelogViewController: UIViewController {
 
     private nonisolated static func bullet(_ text: String, font: UIFont) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.headIndent = 14
+        let indent = ceil(max(14, ("• " as NSString).size(withAttributes: [.font: font]).width + 3))
+        paragraph.headIndent = indent
         paragraph.firstLineHeadIndent = 0
+        paragraph.tabStops = [NSTextTab(textAlignment: .natural, location: indent)]
         paragraph.paragraphSpacing = 10
-        let entry = NSMutableAttributedString(string: "•  ", attributes: [
+        let entry = NSMutableAttributedString(string: "•\t", attributes: [
             .font: font, .foregroundColor: DesignSystem.Color.accent, .paragraphStyle: paragraph,
         ])
         let body = inline(text, font: font, color: DesignSystem.Color.label).mutableCopy() as! NSMutableAttributedString

@@ -84,9 +84,16 @@ func settingsMenuButton<Option: Equatable>(
 
 // MARK: - Hero
 
+/// Who the card shows: from the server, or as last seen until it answers.
+struct SettingsAccount: Equatable {
+    let name: String
+    let handle: String
+    var avatarURL: URL?
+}
+
 /// The top card of Settings: who is signed in and how the server is doing.
 struct SettingsHeroConfiguration: UIContentConfiguration {
-    let account: Whoami?
+    let account: SettingsAccount?
     let connection: SettingsViewController.Connection
 
     @MainActor
@@ -98,6 +105,7 @@ struct SettingsHeroConfiguration: UIContentConfiguration {
 @MainActor
 final class SettingsHeroView: UIView, UIContentView {
     private let avatar = UILabel()
+    private let picture = AsyncImageView(frame: .zero)
     private let nameLabel = UILabel()
     private let handleLabel = UILabel()
     private let statusDot = UIView()
@@ -116,6 +124,11 @@ final class SettingsHeroView: UIView, UIContentView {
         avatar.textAlignment = .center
         avatar.layer.cornerRadius = 30
         avatar.layer.masksToBounds = true
+        picture.placeholderColor = .clear
+        picture.backgroundColor = .clear
+        picture.fadesIn = true
+        avatar.addManaged(picture)
+        picture.pinEdges(to: avatar)
         nameLabel.textColor = DesignSystem.Color.label
         handleLabel.textColor = DesignSystem.Color.secondaryLabel
         statusLabel.textColor = DesignSystem.Color.secondaryLabel
@@ -174,7 +187,9 @@ final class SettingsHeroView: UIView, UIContentView {
             avatar.backgroundColor = DesignSystem.handleColor(account.handle)
             nameLabel.text = account.name
             handleLabel.text = "@\(account.handle)"
+            picture.load(url: account.avatarURL, targetSize: CGSize(width: 60, height: 60))
         } else {
+            picture.cancel()
             avatar.text = "?"
             avatar.backgroundColor = DesignSystem.Color.tertiaryLabel
             nameLabel.text = "Not signed in"

@@ -15,7 +15,11 @@ final class FilterSettingsViewController: UIViewController {
     private let strictnessSummary = UILabel()
     private let strictnessGroup = UIStackView()
     private let builtInLabel = UILabel()
+    private let builtInNote = UILabel()
+    private let builtInCard = UIView()
+    private let builtInGroup = UIStackView()
     private let modelLabel = UILabel()
+    private let content = UIStackView()
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
     private lazy var saveButton = UIBarButtonItem(
         title: "Save", style: .prominent, target: self, action: #selector(save))
@@ -47,46 +51,55 @@ final class FilterSettingsViewController: UIViewController {
 
         strictnessControl.addTarget(self, action: #selector(strictnessChanged), for: .valueChanged)
         strictnessControl.accessibilityLabel = "Strictness"
-        strictnessSummary.font = DesignSystem.Typography.caption()
-        strictnessSummary.textColor = DesignSystem.Color.secondaryLabel
-        strictnessSummary.numberOfLines = 0
-        strictnessGroup.axis = .vertical
-        strictnessGroup.spacing = DesignSystem.Spacing.s
-        strictnessGroup.addArrangedSubview(caption("STRICTNESS"))
-        strictnessGroup.addArrangedSubview(strictnessControl)
-        strictnessGroup.addArrangedSubview(strictnessSummary)
+        fill(strictnessGroup, title: "Strictness", body: strictnessControl, note: strictnessSummary)
         strictnessGroup.isHidden = true
 
-        for label in [builtInLabel, modelLabel] {
-            label.font = DesignSystem.Typography.caption()
-            label.textColor = DesignSystem.Color.secondaryLabel
-            label.numberOfLines = 0
-        }
-        builtInLabel.isHidden = true
+        let topicsNote = UILabel()
+        topicsNote.text = "One per line. Posts the model matches to a topic are hidden."
+        let topicsGroup = UIStackView()
+        fill(topicsGroup, title: "Topics to hide", body: boxed(topicsView, minHeight: 140, label: "Topics to hide"),
+             note: topicsNote)
 
-        let stack = UIStackView(arrangedSubviews: [
-            strictnessGroup,
-            caption("DROP TOPICS — one per line. Tweets the model judges to match are hidden."),
-            boxed(topicsView, minHeight: 140, label: "Drop topics"),
-            caption("EXTRA GUIDANCE — free-form instructions for the classifier."),
-            boxed(guidanceView, minHeight: 100, label: "Extra guidance"),
-            builtInLabel,
-            modelLabel,
-        ])
+        let guidanceNote = UILabel()
+        guidanceNote.text = "Anything else the model should know, in your own words."
+        let guidanceGroup = UIStackView()
+        fill(guidanceGroup, title: "Extra guidance", body: boxed(guidanceView, minHeight: 88, label: "Extra guidance"),
+             note: guidanceNote)
+
+        builtInLabel.font = DesignSystem.Typography.body()
+        builtInLabel.textColor = DesignSystem.Color.label
+        builtInLabel.numberOfLines = 0
+        builtInCard.backgroundColor = DesignSystem.Color.surface
+        builtInCard.layer.cornerRadius = Self.cardRadius
+        builtInCard.layer.cornerCurve = .continuous
+        builtInCard.addManaged(builtInLabel)
+        builtInLabel.pinEdges(to: builtInCard, insets: Self.cardInsets)
+        fill(builtInGroup, title: "Built-in rules", body: builtInCard, note: builtInNote)
+        builtInGroup.isHidden = true
+
+        modelLabel.font = DesignSystem.Typography.metric()
+        modelLabel.textColor = DesignSystem.Color.tertiaryLabel
+        modelLabel.textAlignment = .center
+        modelLabel.numberOfLines = 0
+
+        let stack = content
+        for group in [strictnessGroup, topicsGroup, guidanceGroup, builtInGroup, modelLabel] {
+            stack.addArrangedSubview(group)
+        }
         stack.axis = .vertical
-        stack.spacing = DesignSystem.Spacing.s
-        stack.setCustomSpacing(DesignSystem.Spacing.xl, after: strictnessGroup)
+        stack.spacing = DesignSystem.Spacing.xl
         stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = .init(top: 16, leading: 16, bottom: 16, trailing: 16)
+        stack.directionalLayoutMargins = .init(top: 16, leading: 16, bottom: 24, trailing: 16)
 
         scrollView.keyboardDismissMode = .interactive
         scrollView.alwaysBounceVertical = true
         let contentGuide = makeContentGuide()
+        view.keyboardLayoutGuide.usesBottomSafeArea = false
         view.addManaged(scrollView)
         scrollView.addManaged(stack)
         view.addManaged(loadingIndicator)
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: contentGuide.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: contentGuide.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
@@ -101,28 +114,49 @@ final class FilterSettingsViewController: UIViewController {
         load()
     }
 
+    private static let cardRadius: CGFloat = 22
+    private static let cardInsets = UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+
+    /// Sets `group` as one section, the way the Settings list draws its own: a
+    /// title, the control or card, and a note under it.
+    private func fill(_ group: UIStackView, title: String, body: UIView, note: UILabel) {
+        let heading = UILabel()
+        heading.text = title
+        heading.font = .preferredFont(forTextStyle: .headline)
+        heading.adjustsFontForContentSizeCategory = true
+        heading.textColor = DesignSystem.Color.secondaryLabel
+        heading.numberOfLines = 0
+        heading.accessibilityTraits = .header
+        note.font = DesignSystem.Typography.metric()
+        note.textColor = DesignSystem.Color.secondaryLabel
+        note.numberOfLines = 0
+        group.axis = .vertical
+        group.spacing = DesignSystem.Spacing.s
+        for view in [inset(heading), body, inset(note)] { group.addArrangedSubview(view) }
+    }
+
+    /// `view` moved in to line up with the words inside a card.
+    private func inset(_ view: UIView) -> UIView {
+        let box = UIView()
+        box.addManaged(view)
+        view.pinEdges(to: box, insets: UIEdgeInsets(top: 0, left: Self.cardInsets.left, bottom: 0, right: Self.cardInsets.right))
+        return box
+    }
+
     private func boxed(_ textView: UITextView, minHeight: CGFloat, label: String) -> UIView {
         textView.font = DesignSystem.Typography.body()
         textView.backgroundColor = DesignSystem.Color.surface
         textView.textColor = DesignSystem.Color.label
-        textView.layer.cornerRadius = DesignSystem.Radius.control
+        textView.layer.cornerRadius = Self.cardRadius
         textView.layer.cornerCurve = .continuous
-        textView.textContainerInset = .init(top: 10, left: 8, bottom: 10, right: 8)
+        textView.textContainerInset = Self.cardInsets
+        textView.textContainer.lineFragmentPadding = 0
         textView.autocapitalizationType = .none
         textView.isScrollEnabled = false
         textView.accessibilityLabel = label
         textView.heightAnchor.constraint(greaterThanOrEqualToConstant: minHeight).isActive = true
         textView.delegate = self
         return textView
-    }
-
-    private func caption(_ text: String) -> UILabel {
-        let label = UILabel()
-        label.text = text
-        label.font = DesignSystem.Typography.caption()
-        label.textColor = DesignSystem.Color.secondaryLabel
-        label.numberOfLines = 0
-        return label
     }
 
     private func setEditable(_ editable: Bool) {
@@ -156,15 +190,34 @@ final class FilterSettingsViewController: UIViewController {
             strictnessGroup.isHidden = false
         }
         if !config.builtInRules.isEmpty {
-            builtInLabel.text = "BUILT-IN RULES (not under Relaxed)\n" + config.builtInRules.map { "• \($0)" }.joined(separator: "\n")
-            builtInLabel.isHidden = false
+            builtInLabel.attributedText = Self.ruleList(config.builtInRules)
+            builtInGroup.isHidden = false
         }
         if let ollama = config.ollama {
-            modelLabel.text = "Classifier: \(ollama.model) @ \(ollama.host)"
+            modelLabel.text = "Judged by \(ollama.model) at \(ollama.host)"
         }
         loaded = (topicsView.text, guidanceView.text, config.strictness)
         setEditable(true)
+        showBuiltInState()
         refreshSaveState()
+    }
+
+    /// The built-in rules a line each, spaced like rows.
+    private static func ruleList(_ rules: [String]) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.paragraphSpacing = 6
+        let lines = rules.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: "\n")
+        return NSAttributedString(string: lines, attributes: [
+            .font: DesignSystem.Typography.body(), .foregroundColor: DesignSystem.Color.label,
+            .paragraphStyle: paragraph,
+        ])
+    }
+
+    /// Dims the built-in rules under Relaxed, which doesn't apply them.
+    private func showBuiltInState() {
+        let applies = selectedStrictness != .relaxed
+        builtInCard.alpha = applies ? 1 : 0.4
+        builtInNote.text = applies ? "Applied on top of your topics." : "Relaxed leaves these out."
     }
 
     private func presentLoadFailure(_ error: any Error) {
@@ -184,8 +237,11 @@ final class FilterSettingsViewController: UIViewController {
     }
 
     @objc private func strictnessChanged() {
-        if let strictness = selectedStrictness { strictnessSummary.text = strictness.summary }
         Haptics.selection()
+        UIView.transition(with: content, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+            if let strictness = self.selectedStrictness { self.strictnessSummary.text = strictness.summary }
+            self.showBuiltInState()
+        }
         refreshSaveState()
     }
 

@@ -93,7 +93,7 @@ final class SettingsViewController: UIViewController {
 
     private var displayedSections: [Section] { standsAlone ? Section.allCases : [chosen] }
     private var connection = Connection.checking
-    private var account: Whoami?
+    private var account: SettingsAccount?
     private var imageCacheBytes: Int?
     private var filterSummary: String?
     private var checkTask: Task<Void, Never>?
@@ -140,6 +140,7 @@ final class SettingsViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         refreshImageCacheSize()
+        seedAccount()
         refreshConnection()
         reconfigure(Item.allSettingsRows)
         Task { [weak self] in
@@ -172,7 +173,9 @@ final class SettingsViewController: UIViewController {
             let section = self?.displayedSections.indices.contains(index) == true ? self?.displayedSections[index] : nil
             configuration.headerMode = section?.header == nil ? .none : .supplementary
             configuration.footerMode = section?.footer == nil ? .none : .supplementary
-            return NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            let list = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            if index == 0, section?.header == nil { list.contentInsets.top = DesignSystem.Spacing.s }
+            return list
         }
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
         collectionView.selfSizingInvalidation = .enabled
@@ -484,13 +487,48 @@ final class SettingsViewController: UIViewController {
             case let .failure(error):
                 self.connection = .offline(Self.describe(error))
             }
-            self.account = whoami
+            if let whoami {
+                self.account = SettingsAccount(
+                    name: whoami.name, handle: whoami.handle,
+                    avatarURL: whoami.handle == self.account?.handle ? self.account?.avatarURL : nil)
+                self.loadAvatar(of: whoami.handle)
+            } else if case .online = self.connection {
+                self.account = nil
+            }
             if case let .success(config) = rulesResult {
                 let strictness = config.strictness?.title.lowercased()
                 let topics = "\(config.dropTopics.count) topic\(config.dropTopics.count == 1 ? "" : "s")"
                 self.filterSummary = strictness.map { "\(topics) · \($0)" } ?? topics
             }
             self.reconfigure([.hero, .serverStatus, .filterRules, .version])
+        }
+    }
+
+    /// Shows the account as it was last seen until the server answers, so the
+    /// card never opens on "Not signed in" for someone who is.
+    private func seedAccount() {
+        guard account == nil, let handle = AppEnvironment.shared.rememberedHandle else { return }
+        Task { [weak self] in
+            guard let user = await ProfileCache.shared.load(handle: handle)?.user,
+                  let self, self.account == nil else { return }
+            self.account = SettingsAccount(
+                name: user.name, handle: user.handle, avatarURL: user.avatarURL.flatMap(URL.init))
+            self.reconfigure([.hero])
+        }
+    }
+
+    /// Puts the account's picture on the card: the saved profile's, or the
+    /// server's when none is saved.
+    private func loadAvatar(of handle: String) {
+        guard account?.avatarURL == nil else { return }
+        Task { [weak self] in
+            var user = await ProfileCache.shared.load(handle: handle)?.user
+            if user == nil {
+                user = try? await AppEnvironment.shared.api.profile(handle: handle, includeTweets: false).user
+            }
+            guard let self, self.account?.handle == handle, let picture = user?.avatarURL.flatMap(URL.init) else { return }
+            self.account?.avatarURL = picture
+            self.reconfigure([.hero])
         }
     }
 

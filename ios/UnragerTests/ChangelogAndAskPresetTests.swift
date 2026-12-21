@@ -27,7 +27,7 @@ struct ChangelogRenderTests {
         #expect(!rendered.contains("Changelog"))
         #expect(rendered.contains("Unreleased"))
         #expect(rendered.contains("0.20.0 — 2026-06-24"))
-        #expect(rendered.contains("•  A bold claim. And its body."))
+        #expect(rendered.contains("•\tA bold claim. And its body."))
         #expect(rendered.contains("Intro prose about the file."))
         #expect(!rendered.contains("https://example.com"))
     }

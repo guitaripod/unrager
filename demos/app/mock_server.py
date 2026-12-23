@@ -177,10 +177,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_asset(path)
         m = re.fullmatch(r"/api/media/(\d+)/(\d+)", path)
         if m:
-            tweet = w.tweet_by_id(m.group(1))
+            tweet = w.by_key.get(w.tweet_by_id(m.group(1)))
             index = int(m.group(2))
             if tweet and index < len(tweet["media"]):
-                asset = tweet["media"][index].get("url") or ""
+                asset = urlparse(tweet["media"][index].get("url") or "").path
                 if asset.startswith("/assets/"):
                     return self.serve_asset(asset)
             return self.send_error_json(404, "not_found", "no such media")

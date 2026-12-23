@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **unrager has a new icon, the same one everywhere.** A post that starts out shouting, in red spikes, and ends up calm, in blue. It replaces three different marks: the extension's in the browser toolbar, the iPhone app's and the site's. On the iPhone it has its own dark, tinted and clear versions.
+
 - **A post's photos and clips are shown together, and browsed together.** A post with both used to show only its first clip, and its photos couldn't be reached at all. Now every photo, clip and GIF has a tile, the clips take turns playing, and one gallery opens them all: swipe between them, or tap or slide along the small pictures at the bottom. A clip carries on from where the feed had it, with its own play, scrub and sound controls, and goes back there when you close.
 
 - **Photos open out of their tile and go back into it.** Drag a photo up or down, or pinch it closed, and it follows your finger, shrinks and lands in the tile it belongs to, even if you have moved on to another one. A double-tap on a long screenshot fills the width so it can be read, a zoomed photo stops at its own edges, and turning the iPad keeps your place. Save takes one item or the whole post, and photos inside a quoted post open where they are.

@@ -12,6 +12,7 @@ use crate::tui::compose::ReplyBar;
 use crate::tui::source::PaneState;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
+use unrager_model::ReplySort;
 
 #[derive(Debug)]
 pub struct TweetDetail {
@@ -388,7 +389,7 @@ pub async fn fetch_thread(client: &GqlClient, focal_tweet_id: &str) -> Result<Ti
     let response = client
         .get(
             Operation::TweetDetail,
-            &endpoints::tweet_detail_variables(focal_tweet_id, None),
+            &endpoints::tweet_detail_variables(focal_tweet_id, None, ReplySort::Top),
             &endpoints::tweet_read_features(),
         )
         .await?;

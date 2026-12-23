@@ -106,10 +106,22 @@ pub struct RateLimitsResponse {
     pub budgets: Vec<RateBudget>,
 }
 
+/// The order X ranks a conversation's replies in, over the whole conversation
+/// and across its pages, with each reply keeping the answers under it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplySort {
+    #[default]
+    Top,
+    Newest,
+    Liked,
+}
+
 /// One page of a thread. The first page always carries `focal` (the server
 /// 404s when the focal tweet is genuinely absent); cursor continuation pages
 /// omit it entirely — they only append replies, and clients keep rendering
-/// the focal they already have.
+/// the focal they already have. `sort` is the order the replies came in, which
+/// a server that predates sorting leaves out.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ThreadView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -119,6 +131,8 @@ pub struct ThreadView {
     #[serde(default)]
     pub replies: Vec<Tweet>,
     pub cursor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<ReplySort>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -5,6 +5,7 @@ use crate::gql::query_ids::Operation;
 use crate::parse::timeline;
 use crate::util::parse_tweet_ref;
 use clap::Args as ClapArgs;
+use unrager_model::ReplySort;
 
 #[derive(Debug, ClapArgs)]
 pub struct Args {
@@ -29,7 +30,7 @@ pub async fn run(args: Args) -> Result<()> {
         let response = client
             .get(
                 Operation::TweetDetail,
-                &endpoints::tweet_detail_variables(&focal, cursor.as_deref()),
+                &endpoints::tweet_detail_variables(&focal, cursor.as_deref(), ReplySort::Top),
                 &endpoints::tweet_read_features(),
             )
             .await?;

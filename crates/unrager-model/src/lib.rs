@@ -13,6 +13,6 @@ pub use wire::{
     ComposeResult, FeedStatus, FeedStatusResponse, FilterTopic, FilterVerdictEvent, FlagsResponse,
     InsightPart, InsightsBatch, MediaUploadResult, Notification, NotificationActor,
     NotificationsPage, NotificationsSeenMarker, PostAnalytics, PostInsights, ProfileView,
-    RateBudget, RateLimitsResponse, SessionState, ThreadView, TimelinePage, TokenEvent, UserFlag,
-    UserListPage, Verdict,
+    RateBudget, RateLimitsResponse, ReplySort, SessionState, ThreadView, TimelinePage, TokenEvent,
+    UserFlag, UserListPage, Verdict,
 };

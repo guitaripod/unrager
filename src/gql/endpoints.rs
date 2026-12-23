@@ -1,5 +1,6 @@
 use chrono::{DateTime, Duration, DurationRound, SecondsFormat, Utc};
 use serde_json::{Value, json};
+use unrager_model::ReplySort;
 
 pub fn viewer_variables() -> Value {
     json!({
@@ -76,9 +77,23 @@ pub fn tweet_activity_features() -> Value {
     json!({ "responsive_web_tweet_analytics_m3_enabled": true })
 }
 
-pub fn tweet_detail_variables(focal_tweet_id: &str, cursor: Option<&str>) -> Value {
+/// X's name for each order it can rank a conversation's replies in.
+fn ranking_mode(sort: ReplySort) -> &'static str {
+    match sort {
+        ReplySort::Top => "Relevance",
+        ReplySort::Newest => "Recency",
+        ReplySort::Liked => "Likes",
+    }
+}
+
+pub fn tweet_detail_variables(
+    focal_tweet_id: &str,
+    cursor: Option<&str>,
+    sort: ReplySort,
+) -> Value {
     let mut vars = json!({
         "focalTweetId": focal_tweet_id,
+        "rankingMode": ranking_mode(sort),
         "with_rux_injections": false,
         "includePromotedContent": false,
         "withCommunity": true,
@@ -556,4 +571,17 @@ pub fn engagers_features() -> Value {
         "content_disclosure_indicator_enabled": false,
         "content_disclosure_ai_generated_indicator_enabled": false
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_thread_asks_x_for_the_order_it_was_opened_in() {
+        let mode = |sort| tweet_detail_variables("1", None, sort)["rankingMode"].clone();
+        assert_eq!(mode(ReplySort::Top), "Relevance");
+        assert_eq!(mode(ReplySort::Newest), "Recency");
+        assert_eq!(mode(ReplySort::Liked), "Likes");
+    }
 }

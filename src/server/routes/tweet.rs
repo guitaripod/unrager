@@ -9,7 +9,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use serde::Deserialize;
 use std::sync::Arc;
-use unrager_model::{ArticleView, PostAnalytics, ThreadView, Tweet};
+use unrager_model::{ArticleView, PostAnalytics, ReplySort, ThreadView, Tweet};
 
 pub async fn single(
     State(state): State<Arc<AppState>>,
@@ -82,8 +82,12 @@ pub(super) async fn fetch_analytics(
 pub struct ThreadQuery {
     #[serde(default)]
     pub cursor: Option<String>,
+    #[serde(default)]
+    pub sort: ReplySort,
 }
 
+/// One page of the conversation around a post, its replies in the order asked
+/// for. A cursor belongs to the order it was handed out under.
 pub async fn thread(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
@@ -93,7 +97,7 @@ pub async fn thread(
         .gql
         .get(
             Operation::TweetDetail,
-            &endpoints::tweet_detail_variables(&id, q.cursor.as_deref()),
+            &endpoints::tweet_detail_variables(&id, q.cursor.as_deref(), q.sort),
             &endpoints::tweet_read_features(),
         )
         .await?;
@@ -121,6 +125,7 @@ pub async fn thread(
         ancestors,
         replies,
         cursor: page.next_cursor,
+        sort: Some(q.sort),
     }))
 }
 
@@ -205,10 +210,12 @@ mod tests {
             ancestors: Vec::new(),
             replies: tweets(&["5", "6"]),
             cursor: Some("next".to_string()),
+            sort: Some(ReplySort::Newest),
         };
         let json = serde_json::to_value(&view).unwrap();
         assert!(json.get("focal").is_none());
         assert_eq!(json["replies"].as_array().unwrap().len(), 2);
+        assert_eq!(json["sort"], "newest");
     }
 
     #[test]
@@ -218,9 +225,11 @@ mod tests {
             ancestors: tweets(&["1"]),
             replies: tweets(&["3"]),
             cursor: None,
+            sort: None,
         };
         let json = serde_json::to_value(&view).unwrap();
         assert_eq!(json["focal"]["rest_id"], "2");
+        assert!(json.get("sort").is_none());
     }
 
     #[test]
@@ -228,5 +237,20 @@ mod tests {
         let view: ThreadView = serde_json::from_str(r#"{"replies":[],"cursor":"c"}"#).unwrap();
         assert!(view.focal.is_none());
         assert_eq!(view.cursor.as_deref(), Some("c"));
+        assert!(view.sort.is_none());
+    }
+
+    #[test]
+    fn thread_query_reads_a_sort_and_defaults_to_top() {
+        let sort = |uri: &str| {
+            Query::<ThreadQuery>::try_from_uri(&uri.parse().unwrap()).map(|Query(q)| q.sort)
+        };
+        assert_eq!(sort("/thread/1").unwrap(), ReplySort::Top);
+        assert_eq!(sort("/thread/1?sort=newest").unwrap(), ReplySort::Newest);
+        assert_eq!(
+            sort("/thread/1?cursor=c&sort=liked").unwrap(),
+            ReplySort::Liked
+        );
+        assert!(sort("/thread/1?sort=loudest").is_err());
     }
 }

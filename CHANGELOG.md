@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+## [0.35.0] — 2026-12-23
+
 - **unrager has a new icon, the same one everywhere.** A post that starts out shouting, in red spikes, and ends up calm, in blue. It replaces three different marks: the extension's in the browser toolbar, the iPhone app's and the site's. On the iPhone it has its own dark, tinted and clear versions.
 
 - **A post's photos and clips are shown together, and browsed together.** A post with both used to show only its first clip, and its photos couldn't be reached at all. Now every photo, clip and GIF has a tile, the clips take turns playing, and one gallery opens them all: swipe between them, or tap or slide along the small pictures at the bottom. A clip carries on from where the feed had it, with its own play, scrub and sound controls, and goes back there when you close.
@@ -552,7 +554,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 - **Mordor wallpaper + fiery accents** on the For You feed. Dark-theme + dark-terminal only; ambient whisper and the filter continue regardless.
 
-[Unreleased]: https://github.com/guitaripod/unrager/compare/0.34.0...HEAD
+[Unreleased]: https://github.com/guitaripod/unrager/compare/0.35.0...HEAD
+[0.35.0]: https://github.com/guitaripod/unrager/releases/tag/0.35.0
 [0.34.0]: https://github.com/guitaripod/unrager/releases/tag/0.34.0
 [0.33.0]: https://github.com/guitaripod/unrager/releases/tag/0.33.0
 [0.32.0]: https://github.com/guitaripod/unrager/releases/tag/0.32.0

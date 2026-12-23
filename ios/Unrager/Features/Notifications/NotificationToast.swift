@@ -21,11 +21,8 @@ final class NotificationToast: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func build(badge: UIImage, title: String, subtitle: String?) {
-        let glass = UIVisualEffectView.noticeGlass()
-        glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.setFixedCorners(DesignSystem.Radius.card)
-        glass.clipsToBounds = true
-        addSubview(glass)
+        let glass = NoticeGlassView(radius: DesignSystem.Radius.card)
+        addManaged(glass)
         glass.pinEdges(to: self)
 
         let icon = UIImageView(image: badge)

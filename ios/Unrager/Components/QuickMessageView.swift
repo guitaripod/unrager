@@ -16,7 +16,7 @@ final class QuickMessageView: UIView {
     private static let gap: CGFloat = 12
     private static let widest: CGFloat = 420
 
-    private let glass = UIVisualEffectView.noticeGlass()
+    private let glass = NoticeGlassView(radius: 22)
     private var dismissal: DispatchWorkItem?
 
     /// Shows `message` over `controller`'s window, just above its tab bar or
@@ -71,8 +71,6 @@ final class QuickMessageView: UIView {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
-        glass.setFixedCorners(22)
-        glass.clipsToBounds = true
         addManaged(glass)
         glass.pinEdges(to: self)
 

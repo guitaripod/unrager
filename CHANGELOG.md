@@ -6,7 +6,7 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
-- **"Link copied" and its like no longer stop the app.** Short messages were alerts that dimmed the screen and took every touch for a second. They are a small capsule over the bottom of the screen now, and scrolling and tapping carry on under it. The notice of new activity drops in below the bar's buttons instead of on top of them, and the words behind either no longer show through.
+- **"Link copied" and its like no longer stop the app.** Short messages were alerts that dimmed the screen and took every touch for a second. They are a small capsule over the bottom of the screen now, and scrolling and tapping carry on under it. The notice of new activity drops in below the bar's buttons instead of on top of them, and the words behind either no longer show through. Both have an edge and a soft shadow, so they stand out on a white page too.
 
 - **Hidden posts look like posts.** Each row has the author's picture, name and time, the first photo and the text at reading size, over the rule that hid it and Show. A button in the bar opens the filter rules, for when one hides too much.
 

@@ -48,7 +48,7 @@ final class TweetCell: UICollectionViewCell {
     static let reuseID = "TweetCell"
 
     var onTapAuthor: (() -> Void)?
-    var onTapPhoto: ((Int) -> Void)?
+    var onTapItem: ((Int) -> Void)?
     var onTapCard: ((URL) -> Void)?
     var onLike: (() -> Void)?
     var onReply: (() -> Void)?
@@ -66,6 +66,8 @@ final class TweetCell: UICollectionViewCell {
     var onShowLikers: (() -> Void)?
     /// Fired with the post of whichever quoted card was tapped.
     var onTapQuoted: ((Tweet) -> Void)?
+    /// A photo, clip or GIF tapped inside a quoted post, and its position there.
+    var onTapQuotedMedia: ((Tweet, Int) -> Void)?
     /// A quoted post the server couldn't send was tapped; carries its id.
     var onTapMissingQuote: ((String) -> Void)?
     /// Routes a tapped `@mention` to a profile, or `#hashtag` to search.
@@ -325,7 +327,7 @@ final class TweetCell: UICollectionViewCell {
         contentView.alpha = 1
         setIndent(0)
         onTapAuthor = nil
-        onTapPhoto = nil
+        onTapItem = nil
         onTapCard = nil
         onLike = nil
         onReply = nil
@@ -336,6 +338,7 @@ final class TweetCell: UICollectionViewCell {
         onShowLikers = nil
         likeLongPress.isEnabled = false
         onTapQuoted = nil
+        onTapQuotedMedia = nil
         onTapMissingQuote = nil
         onTapMention = nil
         onTapHashtag = nil
@@ -360,14 +363,11 @@ final class TweetCell: UICollectionViewCell {
         let surfaces = quotedWrap.isHidden ? [mediaContent] : [mediaContent] + quotedPost.videoSurfaces
         return surfaces.filter { $0.hasVideo && !$0.isHidden }
     }
-    /// The media surface, used as the source for the App Store–style zoom into
-    /// the full-screen viewer.
-    var mediaSourceView: UIView { mediaContent }
-    /// The exact tapped photo tile, so the zoom grows from that image (not the
-    /// whole grid) when a tweet has several pictures.
-    func mediaSourceView(at index: Int) -> UIView? { mediaContent.photoSourceView(at: index) }
-    /// The post's own inline clip, when it has one on show.
-    var videoView: MediaPlayerView? { mediaContent.videoView }
+    /// The media drawn for the post `tweetID`: the row's own, or that of a post
+    /// it quotes. Full screen grows out of it and goes back into it.
+    func mediaSurface(for tweetID: String) -> MediaContentView? {
+        boundTweet?.restID == tweetID ? mediaContent : quotedPost.mediaSurface(for: tweetID)
+    }
     func pauseVideo() {
         mediaContent.pauseVideo()
         quotedPost.pauseVideo()
@@ -430,7 +430,7 @@ final class TweetCell: UICollectionViewCell {
         }
         applyStanding(showsStanding ? tweet.author.standing(viewerHandle: viewerHandle) : nil)
 
-        mediaContent.onTapPhoto = { [weak self] index in self?.onTapPhoto?(index) }
+        mediaContent.onTapItem = { [weak self] index in self?.onTapItem?(index) }
         mediaContent.onTapCard = { [weak self] url in self?.onTapCard?(url) }
         mediaContent.bleedsEdgeToEdge = indentLevel == 0
         PerfProbe.time("cfg.media") {
@@ -737,6 +737,7 @@ final class TweetCell: UICollectionViewCell {
         }
         quotedWrap.isHidden = false
         quotedPost.onTap = { [weak self] tapped in self?.onTapQuoted?(tapped) }
+        quotedPost.onTapMedia = { [weak self] post, index in self?.onTapQuotedMedia?(post, index) }
         quotedPost.onTapMissing = { [weak self] id in self?.onTapMissingQuote?(id) }
         if let quoted = tweet.quotedTweet {
             quotedPost.configure(with: quoted, imagesEnabled: imagesEnabled, contentWidth: contentWidth)
@@ -887,7 +888,7 @@ final class TweetCell: UICollectionViewCell {
         parts.append("\(tweet.author.name)\(verified), @\(tweet.author.handle)\(relation)\(replying), \(when)")
         let body = ReplyContext.body(of: tweet)
         if !body.isEmpty { parts.append(body) }
-        if let media = Self.mediaSummary(tweet.media) { parts.append(media) }
+        if let media = Self.mediaSummary(tweet) { parts.append(media) }
         for (layer, quoted) in tweet.quoteChain.enumerated() {
             let lead = layer == 0 ? "Quoting" : "Which quotes"
             parts.append("\(lead) \(quoted.author.name): \(ReplyContext.body(of: quoted))")
@@ -904,26 +905,23 @@ final class TweetCell: UICollectionViewCell {
         return parts.joined(separator: ". ")
     }
 
-    private static func mediaSummary(_ media: [Media]) -> String? {
-        let photos = media.filter { if case .photo = $0.kind { return true } else { return false } }
-        if !photos.isEmpty {
-            let described = photos.enumerated().compactMap { index, photo in
-                photo.altText.flatMap { $0.isEmpty ? nil : "Photo \(index + 1): \($0)" }
+    private static func mediaSummary(_ tweet: Tweet) -> String? {
+        let items = PostMediaItem.items(of: tweet)
+        if let summary = PostMediaItem.summary(of: items) {
+            let described = items.enumerated().compactMap { index, item in
+                item.altText.map { "\(item.noun) \(index + 1): \($0)" }
             }
-            let head = photos.count == 1 ? "1 photo" : "\(photos.count) photos"
-            return ([head] + described).joined(separator: ". ")
+            return ([summary] + described).joined(separator: ". ")
         }
-        guard let first = media.first else { return nil }
+        guard let first = tweet.media.first else { return nil }
         switch first.kind {
-        case .video: return "Video"
-        case .animatedGif: return "GIF"
         case .poll(let options, _, _): return "Poll with \(options.count) options"
         case .linkCard(let title, _, let domain, _): return "Link from \(domain): \(title)"
         case .article(_, let title, _): return "Article: \(title)"
         case .broadcast(_, let title, _, _): return "Broadcast: \(title)"
         case .space: return "X Space"
         case .youTube: return "YouTube video"
-        case .photo: return nil
+        case .photo, .video, .animatedGif: return nil
         }
     }
 
@@ -947,14 +945,11 @@ final class TweetCell: UICollectionViewCell {
             actions.append(action("Open the post it replies to") { [weak self] in self?.onTapReplyCaption?() })
         }
         actions += linkActions(action)
-        let photoCount = tweet.media.filter { if case .photo = $0.kind { return true } else { return false } }.count
-        for index in 0..<min(photoCount, 4) {
-            actions.append(action(photoCount == 1 ? "View photo" : "View photo \(index + 1)") { [weak self] in
-                self?.onTapPhoto?(index)
+        let items = PostMediaItem.items(of: tweet)
+        for index in items.indices {
+            actions.append(action(PostMediaItem.openAction(index, in: items)) { [weak self] in
+                self?.onTapItem?(index)
             })
-        }
-        if tweet.media.contains(where: { $0.isVideo }) {
-            actions.append(action("Play video") { [weak self] in self?.onTapPhoto?(0) })
         }
         if onViewQuotes != nil, tweet.quoteCount > 0 {
             actions.append(action("View quotes") { [weak self] in self?.onViewQuotes?() })

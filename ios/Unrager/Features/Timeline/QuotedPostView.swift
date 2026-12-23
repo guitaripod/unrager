@@ -25,6 +25,9 @@ extension Tweet {
 final class QuotedPostView: UIView {
     /// Fired with the post of the tapped card.
     var onTap: ((Tweet) -> Void)?
+    /// Fired with the post and the position of a photo, clip or GIF tapped
+    /// inside its card.
+    var onTapMedia: ((Tweet, Int) -> Void)?
     /// Fired with the id of a quoted post the server couldn't send, when the
     /// card standing in for it is tapped.
     var onTapMissing: ((String) -> Void)?
@@ -61,6 +64,11 @@ final class QuotedPostView: UIView {
         return own + (inner?.videoSurfaces ?? [])
     }
 
+    /// The media drawn for the post `tweetID`, in this card or one inside it.
+    func mediaSurface(for tweetID: String) -> MediaContentView? {
+        post?.restID == tweetID ? media : inner?.mediaSurface(for: tweetID)
+    }
+
     func pauseVideo() {
         media.pauseVideo()
         inner?.pauseVideo()
@@ -83,6 +91,7 @@ final class QuotedPostView: UIView {
         avatar.cancel()
         media.prepareForReuse()
         onTap = nil
+        onTapMedia = nil
         onTapMissing = nil
         inner?.prepareForReuse()
     }
@@ -125,7 +134,7 @@ final class QuotedPostView: UIView {
             avatar.image = DesignSystem.icon("person.crop.circle.fill", pointSize: avatarSize - 2)
             avatar.tintColor = DesignSystem.Color.tertiaryLabel
         }
-        media.onTapPhoto = { [weak self] _ in self?.tapped() }
+        media.onTapItem = { [weak self] index in self?.onTapMedia?(quoted, index) }
         media.onTapCard = { [weak self] _ in self?.tapped() }
         media.configure(with: quoted, imagesEnabled: imagesEnabled, contentWidth: max(120, contentWidth))
         configureInner(of: quoted, imagesEnabled: imagesEnabled, contentWidth: contentWidth - Self.nestingInset)
@@ -140,6 +149,7 @@ final class QuotedPostView: UIView {
         let view = inner ?? makeInner()
         view.isHidden = false
         view.onTap = { [weak self] tapped in self?.onTap?(tapped) }
+        view.onTapMedia = { [weak self] post, index in self?.onTapMedia?(post, index) }
         view.onTapMissing = { [weak self] id in self?.onTapMissing?(id) }
         if let quoted = outer.quotedTweet {
             view.configure(with: quoted, imagesEnabled: imagesEnabled, contentWidth: contentWidth)

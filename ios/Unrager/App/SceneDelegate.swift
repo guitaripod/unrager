@@ -268,17 +268,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 let id = parts[1]
                 Task {
                     guard let tweet = try? await api.tweet(id: id) else { return }
-                    let photoIndices = tweet.media.enumerated().compactMap { index, media -> Int? in
-                        if case .photo = media.kind { return index } else { return nil }
-                    }
-                    guard !photoIndices.isEmpty else { return }
-                    let sample = parts.count > 2 ? "A made-up description for screenshot QA: a wide valley at dusk, "
-                        + "the ridge line in violet, a single lit window far below and thin cloud over the peaks." : nil
-                    let viewer = MediaViewerViewController(
-                        tweetID: tweet.restID, photoMediaIndices: photoIndices,
-                        altTexts: photoIndices.map { tweet.media[$0].altText ?? sample }, startIndex: 0)
+                    let items = PostMediaItem.items(of: tweet)
+                    guard !items.isEmpty else { return }
+                    let steps = Array(parts.dropFirst(2))
+                    let viewer = MediaViewerViewController(items: items, startPage: steps.first.flatMap(Int.init) ?? 0)
                     root.present(viewer, animated: false) {
-                        if parts.count > 2, parts[2] == "caption" { viewer.debugExpandCaption() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { viewer.debugRun(steps) }
                     }
                 }
             case "postcard" where parts.count > 1:

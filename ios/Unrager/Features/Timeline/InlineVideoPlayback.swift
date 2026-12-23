@@ -20,6 +20,14 @@ enum InlineVideoPlayback {
         UIAccessibility.isVideoAutoplayEnabled && !UIAccessibility.isReduceMotionEnabled && AppSettings.imagesEnabled
     }
 
+    /// The full-screen player or gallery that is up, if any. The lists
+    /// underneath never leave the window for it, so without this one that
+    /// refreshed, or the app coming back to the front, would start a clip
+    /// behind it.
+    static weak var cover: UIViewController?
+
+    private static var isCovered: Bool { cover?.viewIfLoaded?.window != nil }
+
     /// The clip playing right now, whichever list it belongs to. Two columns on
     /// an iPad are two lists at rest, and only one clip may play at a time, so a
     /// list that settles takes the sound from the one beside it.
@@ -33,7 +41,7 @@ enum InlineVideoPlayback {
     /// (the list is covered or the app is in the background), or autoplay off,
     /// pauses them all.
     static func settle(in collectionView: UICollectionView, isShowing: Bool) {
-        guard isAllowed, isShowing else {
+        guard isAllowed, isShowing, !isCovered else {
             pauseAll(in: collectionView)
             return
         }

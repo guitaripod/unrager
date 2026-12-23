@@ -21,6 +21,7 @@ final class FullScreenVideoController: AVPlayerViewController {
         self.player = player
         self.lender = lender
         duckedAudio = !isGIF
+        InlineVideoPlayback.cover = self
         guard isGIF else {
             player.isMuted = false
             player.actionAtItemEnd = .pause
@@ -43,6 +44,7 @@ final class FullScreenVideoController: AVPlayerViewController {
         loopObserver = nil
         if duckedAudio { MediaAudioSession.deactivate() }
         if let player { lender?.takeBack(player) }
+        InlineVideoPlayback.cover = nil
         onClose?()
     }
 }

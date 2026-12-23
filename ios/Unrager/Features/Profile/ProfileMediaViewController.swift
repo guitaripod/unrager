@@ -464,31 +464,16 @@ final class ProfileMediaViewController: UIViewController {
 
     // MARK: - Opening
 
-    /// Opens a picture in the full-screen viewer, growing out of its tile, or
-    /// plays a clip.
+    /// Opens a picture or clip full screen, growing out of its tile, with the
+    /// rest of its post beside it.
     private func open(_ item: ProfileMediaGrid.Item, from tile: MediaGridTileView) {
         Haptics.selection()
         guard let tweet = tweetsByID[item.tweetID] else { return }
-        if item.isVideo {
-            let url = tweet.media[item.mediaIndex].videoURL.flatMap(URL.init)
-                ?? AppEnvironment.shared.api.mediaURL(tweetID: tweet.restID, index: item.mediaIndex)
-            presentFullScreenVideo(url, isGIF: tweet.media[item.mediaIndex].kind == .animatedGif)
-            return
-        }
-        let photoIndices = tweet.media.enumerated().compactMap { index, media -> Int? in
-            if case .photo = media.kind { return index } else { return nil }
-        }
-        guard let start = photoIndices.firstIndex(of: item.mediaIndex) else { return }
-        let viewer = MediaViewerViewController(
-            tweetID: tweet.restID, photoMediaIndices: photoIndices,
-            altTexts: photoIndices.map { tweet.media[$0].altText },
-            startIndex: start, placeholder: tile.imageView.image)
-        viewer.enableZoom { [weak self] page in
-            guard photoIndices.indices.contains(page) else { return nil }
-            let mediaIndex = photoIndices[page]
-            return self?.tileImageView(tweetID: tweet.restID, mediaIndex: mediaIndex)
-        }
-        present(viewer, animated: true)
+        let items = PostMediaItem.items(of: tweet)
+        guard let start = items.firstIndex(where: { $0.mediaIndex == item.mediaIndex }) else { return }
+        presentMedia(of: tweet, at: start, source: { [weak self] page in
+            self?.tileImageView(tweetID: tweet.restID, mediaIndex: items[page].mediaIndex)
+        })
     }
 
     private func tileImageView(tweetID: String, mediaIndex: Int) -> UIView? {

@@ -2,15 +2,17 @@ import UIKit
 import UnragerKit
 
 /// The single attachment surface for a tweet. Inspects the tweet's `media` and
-/// renders exactly one of: a photo grid, an inline video/GIF player, a poll, or
-/// a preview card (link / article / broadcast / YouTube / Space). Subviews are created
+/// renders exactly one of: a grid of the post's photos and clips, an inline
+/// player for a lone video or GIF, a poll, or a preview card (link / article /
+/// broadcast / YouTube / Space). Subviews are created
 /// lazily and toggled on reuse so a recycled cell never shows the wrong kind.
 /// `compact` shrinks everything for quoted-tweet contexts. Photos and video run
 /// edge to edge when `bleedsEdgeToEdge` is set; cards and polls always keep the
 /// side margin.
 final class MediaContentView: UIView {
-    /// Open the photo viewer at a given attachment index.
-    var onTapPhoto: ((Int) -> Void)?
+    /// Open the photo, clip or GIF at a position among the post's
+    /// `PostMediaItem`s.
+    var onTapItem: ((Int) -> Void)?
     /// Open a card's external target (link, article, broadcast, YouTube).
     var onTapCard: ((URL) -> Void)?
 
@@ -49,27 +51,45 @@ final class MediaContentView: UIView {
         grid?.prepareForReuse()
         card?.prepareForReuse()
         space?.prepareForReuse()
-        onTapPhoto = nil
+        onTapItem = nil
         onTapCard = nil
     }
 
-    /// Whether the currently-shown surface is an inline video/GIF player, so the
-    /// feed can decide which one to autoplay at rest.
-    var hasVideo: Bool { player != nil && activeView === player }
+    /// Whether something here can play inline, a lone clip or one in the grid,
+    /// so the feed can decide which post to autoplay at rest.
+    var hasVideo: Bool { showsPlayer || (showsGrid && grid?.hasClips == true) }
 
-    /// The inline player on show, for full screen to grow out of and borrow from.
-    var videoView: MediaPlayerView? { hasVideo ? player : nil }
+    private var showsPlayer: Bool { player != nil && activeView === player }
+    private var showsGrid: Bool { grid != nil && activeView === grid }
 
-    func playVideo() { if hasVideo { player?.play() } }
-    func pauseVideo() { player?.pause() }
-    /// Frees the inline player's decoder and buffer once the row leaves the
-    /// screen; the poster stays, and playback starts afresh at the next rest.
-    func releaseVideo() { player?.releasePlayer() }
+    /// The inline player showing the clip at `index`, for full screen to borrow
+    /// from; nil for a photo, or a clip that hasn't had its turn.
+    func clipView(at index: Int) -> MediaPlayerView? {
+        showsPlayer ? player : (showsGrid ? grid?.clipView(at: index) : nil)
+    }
 
-    /// The view to zoom from for the photo at `index` — the exact grid tile, so a
-    /// multi-photo tweet grows from the tapped image rather than the whole grid.
-    func photoSourceView(at index: Int) -> UIView? {
-        (activeView === grid ? grid : nil).flatMap { $0.tileView(at: index) } ?? activeView
+    func playVideo() {
+        if showsPlayer { player?.play() }
+        if showsGrid { grid?.play() }
+    }
+
+    func pauseVideo() {
+        player?.pause()
+        grid?.pause()
+    }
+
+    /// Frees the inline players' decoders and buffers once the row leaves the
+    /// screen; the posters stay, and playback starts afresh at the next rest.
+    func releaseVideo() {
+        player?.releasePlayer()
+        grid?.stopClips()
+    }
+
+    /// The view to zoom from for the item at `index` — the exact grid tile, so a
+    /// post with several pictures grows from the tapped one rather than the
+    /// whole grid.
+    func sourceView(at index: Int) -> UIView? {
+        (showsGrid ? grid?.tileView(at: index) : nil) ?? activeView
     }
 
     /// Shows nothing, for a row with no post to draw media for.
@@ -121,13 +141,10 @@ final class MediaContentView: UIView {
                            isLive: false, isPlayable: true, coverRatio: MediaShape.videoCover),
                      target: URL(string: "https://www.youtube.com/watch?v=\(videoID)"),
                      contentWidth: contentWidth, imagesEnabled: imagesEnabled)
-        case .video, .animatedGif:
-            showPlayer(tweet: tweet, media: rich, index: indexOf(rich, in: tweet.media),
-                       contentWidth: contentWidth, imagesEnabled: imagesEnabled)
-        case .photo:
-            showGrid(tweet.media, contentWidth: contentWidth, imagesEnabled: imagesEnabled)
+        case .video, .animatedGif, .photo:
+            showPictures(PostMediaItem.items(of: tweet), contentWidth: contentWidth, imagesEnabled: imagesEnabled)
         }
-        return true
+        return !isHidden
     }
 
     /// The images a full-size (not compact) surface asks for when configured
@@ -148,38 +165,43 @@ final class MediaContentView: UIView {
             default: ratio = MediaShape.largeCover
             }
             return [(url, MediaCardView.coverSize(contentWidth: width, ratio: ratio))]
-        case .video, .animatedGif:
-            guard let url = URL(string: rich.url) else { return [] }
-            return [(url, posterSize(for: rich, width: pictureWidth))]
-        case .photo:
-            let photos = tweet.media.filter { if case .photo = $0.kind { return true } else { return false } }
-            let urls = photos.compactMap { URL(string: $0.url) }
-            let ratios = Array(photos.map(\.aspectRatio).prefix(min(urls.count, PhotoMosaic.maxPhotos)))
-            let mosaic = PhotoMosaic.make(ratios: ratios, width: pictureWidth)
-            return zip(urls, mosaic.tiles).map { ($0, $1.size) }
+        case .video, .animatedGif, .photo:
+            let items = PostMediaItem.items(of: tweet)
+            if let clip = loneClip(in: items) {
+                return [(clip.pictureURL, posterSize(for: clip, width: pictureWidth))]
+            }
+            let mosaic = PhotoMosaic.make(ratios: items.map(\.aspectRatio), width: pictureWidth)
+            return zip(items, mosaic.tiles).map { ($0.pictureURL, $1.size) }
         }
     }
 
+    /// The clip or GIF of a post that carries nothing else, which gets a player
+    /// of its own instead of a tile.
+    private static func loneClip(in items: [PostMediaItem]) -> PostMediaItem? {
+        items.count == 1 ? items.first { $0.isPlayable } : nil
+    }
+
+    /// How tall a post's photos and clips are when drawn `width` wide.
+    static func pictureHeight(of items: [PostMediaItem], width: CGFloat) -> CGFloat {
+        guard let clip = loneClip(in: items) else {
+            return PhotoMosaic.make(ratios: items.map(\.aspectRatio), width: width).height
+        }
+        return width / playerFrame(for: clip).ratio
+    }
+
     /// The frame an inline clip is drawn in, from its own shape.
-    private static func playerFrame(for media: Media) -> MediaShape.Frame {
-        MediaShape.frame(source: media.aspectRatio, fallback: 16.0 / 9.0)
+    private static func playerFrame(for clip: PostMediaItem) -> MediaShape.Frame {
+        MediaShape.frame(source: clip.aspectRatio, fallback: 16.0 / 9.0)
     }
 
-    private static func posterSize(for media: Media, width: CGFloat) -> CGSize {
-        CGSize(width: width, height: (width / playerFrame(for: media).ratio).rounded())
+    private static func posterSize(for clip: PostMediaItem, width: CGFloat) -> CGSize {
+        CGSize(width: width, height: (width / playerFrame(for: clip).ratio).rounded())
     }
 
-    /// Prefers the "interesting" attachment: a poll/card/broadcast/youTube
-    /// trumps a bare thumbnail, and a video/gif trumps a still photo. Falls
-    /// back to the first photo otherwise.
+    /// The attachment that decides which surface a post gets: a poll, card,
+    /// broadcast or YouTube link trumps bare pictures, which are drawn together.
     static func pickRich(_ media: [Media]) -> Media? {
-        media.first(where: { $0.isNonImageCard })
-            ?? media.first(where: { $0.isVideo })
-            ?? media.first
-    }
-
-    private func indexOf(_ target: Media, in media: [Media]) -> Int {
-        media.firstIndex(of: target) ?? 0
+        media.first(where: { $0.isNonImageCard }) ?? media.first
     }
 
     /// The side margin around a surface: none for compact (quoted) media or for
@@ -197,10 +219,20 @@ final class MediaContentView: UIView {
 
     // MARK: - Surfaces
 
-    private func showGrid(_ media: [Media], contentWidth: CGFloat, imagesEnabled: Bool) {
-        let photos = media.filter { if case .photo = $0.kind { return true } else { return false } }
-        let urls = photos.compactMap { URL(string: $0.url) }
-        guard !urls.isEmpty else { hideAll(); isHidden = true; return }
+    private func showPictures(_ items: [PostMediaItem], contentWidth: CGFloat, imagesEnabled: Bool) {
+        guard !items.isEmpty else {
+            hideAll()
+            isHidden = true
+            return
+        }
+        if let clip = Self.loneClip(in: items) {
+            showPlayer(clip, contentWidth: contentWidth, imagesEnabled: imagesEnabled)
+        } else {
+            showGrid(items, contentWidth: contentWidth, imagesEnabled: imagesEnabled)
+        }
+    }
+
+    private func showGrid(_ items: [PostMediaItem], contentWidth: CGFloat, imagesEnabled: Bool) {
         let view = grid ?? {
             let made = PhotoGridView(frame: .zero)
             grid = made
@@ -208,18 +240,12 @@ final class MediaContentView: UIView {
         }()
         let inset = sideInset(isPicture: true)
         view.setRounded(pictureRadius(inset: inset))
-        view.onTapPhoto = { [weak self] index in self?.onTapPhoto?(index) }
-        view.configure(urls: urls, ratios: photos.map(\.aspectRatio), width: contentWidth - 2 * inset,
-                       imagesEnabled: imagesEnabled, altTexts: photos.map(\.altText))
+        view.onTapItem = { [weak self] index in self?.onTapItem?(index) }
+        view.configure(items: items, width: contentWidth - 2 * inset, imagesEnabled: imagesEnabled)
         swap(to: view, inset: inset)
     }
 
-    private func showPlayer(tweet: Tweet, media: Media, index: Int, contentWidth: CGFloat, imagesEnabled: Bool) {
-        guard let videoURL = media.videoURL.flatMap(URL.init)
-            ?? Optional(AppEnvironment.shared.api.mediaURL(tweetID: tweet.restID, index: index)) else {
-            showGrid([media], contentWidth: contentWidth, imagesEnabled: imagesEnabled)
-            return
-        }
+    private func showPlayer(_ clip: PostMediaItem, contentWidth: CGFloat, imagesEnabled: Bool) {
         let view = player ?? {
             let made = MediaPlayerView(frame: .zero)
             made.translatesAutoresizingMaskIntoConstraints = false
@@ -230,14 +256,12 @@ final class MediaContentView: UIView {
             player = made
             return made
         }()
-        let isGIF: Bool = { if case .animatedGif = media.kind { return true } else { return false } }()
         let inset = sideInset(isPicture: true)
-        let width = contentWidth - 2 * inset
-        let frame = Self.playerFrame(for: media)
+        let frame = Self.playerFrame(for: clip)
         view.setRounded(pictureRadius(inset: inset))
-        view.configure(posterURL: imagesEnabled ? URL(string: media.url) : nil,
-                       videoURL: videoURL, isGIF: isGIF, aspectRatio: frame.ratio, fills: frame.fills,
-                       posterSize: Self.posterSize(for: media, width: width),
+        view.configure(posterURL: imagesEnabled ? clip.pictureURL : nil, videoURL: clip.playbackURL,
+                       isGIF: clip.kind == .gif, aspectRatio: frame.ratio, fills: frame.fills,
+                       posterSize: Self.posterSize(for: clip, width: contentWidth - 2 * inset),
                        imagesEnabled: imagesEnabled)
         swap(to: view, inset: inset)
     }
@@ -305,6 +329,7 @@ final class MediaContentView: UIView {
 
     private func standDown(_ view: UIView) {
         if let made = pins[ObjectIdentifier(view)] { NSLayoutConstraint.deactivate(made) }
+        if view === grid { grid?.stopClips() }
         view.isHidden = true
     }
 
@@ -314,7 +339,7 @@ final class MediaContentView: UIView {
         activeView = nil
     }
 
-    @objc private func playerTapped() { onTapPhoto?(0) }
+    @objc private func playerTapped() { onTapItem?(0) }
 }
 
 extension MediaContentView: UIGestureRecognizerDelegate {

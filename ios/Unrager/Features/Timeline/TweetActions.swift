@@ -191,31 +191,13 @@ extension TweetActionHandling {
 }
 
 extension TweetActionHandling {
-    /// Opens the full-screen photo gallery for `tweet` on `start`, growing out
-    /// of the tapped tile and retracting to whichever photo is showing when it
-    /// closes.
-    func presentPhotoViewer(for tweet: Tweet, photoIndices: [Int], startAt start: Int) {
-        let sourceCell = tweetCell(for: tweet)
-        let source = sourceCell?.mediaSourceView(at: start) ?? sourceCell?.mediaSourceView
-        let viewer = MediaViewerViewController(
-            tweetID: tweet.restID, photoMediaIndices: photoIndices,
-            altTexts: photoIndices.map { tweet.media[$0].altText },
-            startIndex: start, placeholder: source?.snapshotImage())
-        viewer.enableZoom { [weak self] page in
-            guard let cell = self?.tweetCell(for: tweet) else { return nil }
-            return cell.mediaSourceView(at: page) ?? cell.mediaSourceView
-        }
-        present(viewer, animated: true)
-    }
-}
-
-extension UIView {
-    /// A bitmap of the view as it is on screen now, or nil while it has no size.
-    func snapshotImage() -> UIImage? {
-        guard bounds.width > 1, bounds.height > 1 else { return nil }
-        return UIGraphicsImageRenderer(bounds: bounds).image { _ in
-            drawHierarchy(in: bounds, afterScreenUpdates: false)
-        }
+    /// Opens the item at `position` of `post` full screen out of the row of
+    /// `rowPost`, which is the post itself or one that quotes it. Returns false
+    /// when there is nothing to open.
+    func openMedia(of post: Tweet, at position: Int, inRowOf rowPost: Tweet, onClose: @escaping () -> Void) -> Bool {
+        let surface = { [weak self] in self?.tweetCell(for: rowPost)?.mediaSurface(for: post.restID) }
+        return presentMedia(of: post, at: position, source: { surface()?.sourceView(at: $0) },
+                            clip: { surface()?.clipView(at: $0) }, onClose: onClose)
     }
 }
 
@@ -237,11 +219,8 @@ extension UIViewController {
             return saveItemAction(tweetID: tweet.restID, index: index, isVideo: media.isVideo,
                                   title: media.isVideo ? "Save video" : "Save image")
         }
-        let items = saveable.map { (index: $0.offset, isVideo: $0.element.isVideo) }
-        let saveAll = UIAction(title: "Save all (\(items.count))",
-                               image: DesignSystem.icon("square.and.arrow.down.on.square")) { [weak self] _ in
-            self?.saveAllMedia(tweetID: tweet.restID, items: items)
-        }
+        let saveAll = saveAllAction(tweetID: tweet.restID,
+                                    items: saveable.map { (index: $0.offset, isVideo: $0.element.isVideo) })
         let perItem = saveable.enumerated().map { position, entry in
             saveItemAction(tweetID: tweet.restID, index: entry.offset, isVideo: entry.element.isVideo,
                            title: "\(entry.element.isVideo ? "Video" : "Image") \(position + 1)")
@@ -250,13 +229,20 @@ extension UIViewController {
                       children: [saveAll, UIMenu(options: .displayInline, children: perItem)])
     }
 
-    private func saveItemAction(tweetID: String, index: Int, isVideo: Bool, title: String) -> UIAction {
+    func saveAllAction(tweetID: String, items: [(index: Int, isVideo: Bool)]) -> UIAction {
+        UIAction(title: "Save all (\(items.count))",
+                 image: DesignSystem.icon("square.and.arrow.down.on.square")) { [weak self] _ in
+            self?.saveAllMedia(tweetID: tweetID, items: items)
+        }
+    }
+
+    func saveItemAction(tweetID: String, index: Int, isVideo: Bool, title: String) -> UIAction {
         UIAction(title: title, image: DesignSystem.icon(isVideo ? "arrow.down.circle" : "square.and.arrow.down")) { [weak self] _ in
             self?.saveMedia(tweetID: tweetID, index: index, isVideo: isVideo)
         }
     }
 
-    private func saveMedia(tweetID: String, index: Int, isVideo: Bool) {
+    func saveMedia(tweetID: String, index: Int, isVideo: Bool) {
         let url = AppEnvironment.shared.api.mediaURL(tweetID: tweetID, index: index, original: !isVideo)
         guard MediaSaver.inFlight.insert(url).inserted else { return }
         showToast("Saving…", symbol: "arrow.down.circle", stay: .untilReplaced)

@@ -120,7 +120,7 @@ final class LikedPostCardView: UIView {
         bodyLabel.textColor = DesignSystem.Color.label
         bodyLabel.numberOfLines = 6
 
-        media.onTapPhoto = { [weak self] _ in self?.tapped() }
+        media.onTapItem = { [weak self] _ in self?.tapped() }
         media.onTapCard = { [weak self] _ in self?.tapped() }
 
         statsLabel.font = DesignSystem.Typography.metric()
@@ -271,16 +271,11 @@ final class LikedPostCardView: UIView {
     /// cards, polls and the like are drawn as a post draws them.
     static func mediaWidth(for tweet: Tweet, contentWidth: CGFloat) -> CGFloat {
         guard let rich = MediaContentView.pickRich(tweet.media) else { return contentWidth }
-        let height: CGFloat
         switch rich.kind {
-        case .photo:
-            let photos = tweet.media.filter { if case .photo = $0.kind { true } else { false } }
-            height = PhotoMosaic.make(ratios: photos.map(\.aspectRatio), width: contentWidth).height
-        case .video, .animatedGif:
-            height = contentWidth / MediaShape.frame(source: rich.aspectRatio, fallback: 16.0 / 9.0).ratio
-        default:
-            return contentWidth
+        case .photo, .video, .animatedGif: break
+        default: return contentWidth
         }
+        let height = MediaContentView.pictureHeight(of: PostMediaItem.items(of: tweet), width: contentWidth)
         guard height > mediaHeight else { return contentWidth }
         return max(96, (contentWidth * mediaHeight / height).rounded(.down))
     }

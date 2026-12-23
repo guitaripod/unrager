@@ -120,7 +120,8 @@ class FeedViewController: UIViewController, TweetActionHandling {
         if let reposter = tweet.retweetedBy {
             cell.onTapReposter = { [weak self] in self?.handleProfile(reposter.handle) }
         }
-        cell.onTapPhoto = { [weak self] index in self?.openMedia(tweet, at: index) }
+        cell.onTapItem = { [weak self] index in self?.openMedia(tweet, at: index, inRowOf: tweet) }
+        cell.onTapQuotedMedia = { [weak self] quoted, index in self?.openMedia(quoted, at: index, inRowOf: tweet) }
         cell.onTapCard = { [weak self] url in self?.openLink(url) }
         cell.onReply = { [weak self] in self?.presentReply(tweet) }
         cell.onTapQuoted = { [weak self] quoted in self?.handleSelect(quoted) }
@@ -695,24 +696,11 @@ class FeedViewController: UIViewController, TweetActionHandling {
         ])
     }
 
-    /// Opens tapped media in a full-screen viewer — a zoomable photo gallery, or
-    /// the native player for video/GIF — instead of navigating into the thread.
-    private func openMedia(_ tweet: Tweet, at tappedIndex: Int) {
-        if let video = tweet.media.enumerated().first(where: { $0.element.isVideo }) {
-            let url = video.element.videoURL.flatMap(URL.init)
-                ?? AppEnvironment.shared.api.mediaURL(tweetID: tweet.restID, index: video.offset)
-            presentFullScreenVideo(url, isGIF: video.element.kind == .animatedGif, from: cell(for: tweet)?.videoView) { [weak self] in
-                self?.settleVideoPlayback()
-            }
-            pauseAllVideos()
-            return
-        }
-        let photoIndices = tweet.media.enumerated().compactMap { index, media -> Int? in
-            if case .photo = media.kind { return index } else { return nil }
-        }
-        guard !photoIndices.isEmpty else { handleSelect(tweet); return }
-        let start = min(max(0, tappedIndex), photoIndices.count - 1)
-        presentPhotoViewer(for: tweet, photoIndices: photoIndices, startAt: start)
+    /// Opens tapped media full screen instead of navigating into the thread.
+    private func openMedia(_ post: Tweet, at position: Int, inRowOf row: Tweet) {
+        guard openMedia(of: post, at: position, inRowOf: row, onClose: { [weak self] in self?.settleVideoPlayback() })
+        else { return handleSelect(post) }
+        pauseAllVideos()
     }
 
     /// A list-configured section so rows get native swipe actions, with the

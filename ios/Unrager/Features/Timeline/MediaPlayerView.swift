@@ -36,6 +36,10 @@ final class MediaPlayerView: UIView {
     /// Set while the full-screen player has this clip's `AVPlayer`: the feed
     /// going quiet behind it must not pause what is being watched.
     private(set) var isLent = false
+    /// Called when the clip has run to its end and is back on its first frame,
+    /// instead of it starting over: a post with several clips lets the next one
+    /// have its turn. Nil loops the clip.
+    var onReachedEnd: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -213,9 +217,15 @@ final class MediaPlayerView: UIView {
         player.actionAtItemEnd = .none
         loopObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
-            object: player.currentItem, queue: .main) { [weak player] _ in
-            player?.seek(to: .zero)
-            player?.play()
+            object: player.currentItem, queue: .main) { [weak self, weak player] _ in
+            MainActor.assumeIsolated {
+                player?.seek(to: .zero)
+                guard let onReachedEnd = self?.onReachedEnd else {
+                    player?.play()
+                    return
+                }
+                onReachedEnd()
+            }
         }
     }
 
@@ -238,6 +248,13 @@ final class MediaPlayerView: UIView {
         isLent = true
         stopLooping()
         return player
+    }
+
+    /// What the clip shows this instant as a view that scales with its frame, or
+    /// nil while it is still on its poster.
+    func pictureSnapshot() -> UIView? {
+        guard poster.alpha == 0 else { return nil }
+        return host.snapshotView(afterScreenUpdates: false)
     }
 
     /// Returns a lent player to the row, which plays on from where full screen
@@ -318,7 +335,7 @@ final class MediaPlayerView: UIView {
 
 /// A view whose layer is the `AVPlayerLayer`, so the video can sit between the
 /// soft backdrop behind it and the poster in front.
-private final class PlayerHostView: UIView {
+final class PlayerHostView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }

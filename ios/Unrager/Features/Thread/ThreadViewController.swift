@@ -129,7 +129,8 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         if ownTweet {
             cell.enableLikers { [weak self] in self?.push(LikersViewController(tweetID: tweet.restID, tweet: tweet)) }
         }
-        cell.onTapPhoto = { [weak self] index in self?.openMedia(tweet, at: index) }
+        cell.onTapItem = { [weak self] index in self?.openMedia(tweet, at: index, inRowOf: tweet) }
+        cell.onTapQuotedMedia = { [weak self] quoted, index in self?.openMedia(quoted, at: index, inRowOf: tweet) }
         cell.onTapCard = { [weak self] url in self?.openLink(url) }
         cell.onTapQuoted = { [weak self] quoted in self?.push(ThreadViewController(tweet: quoted)) }
         cell.onTapMissingQuote = { [weak self] id in self?.push(ThreadViewController(tweetID: id)) }
@@ -956,27 +957,13 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         return collectionView.cellForItem(at: indexPath) as? TweetCell
     }
 
-    /// Opens tapped media full-screen — a zoomable gallery for photos, the native
-    /// player for video/GIF — rather than re-navigating into the thread.
-    private func openMedia(_ tweet: Tweet, at tappedIndex: Int) {
-        if let video = tweet.media.enumerated().first(where: { $0.element.isVideo }) {
-            let url = video.element.videoURL.flatMap(URL.init)
-                ?? AppEnvironment.shared.api.mediaURL(tweetID: tweet.restID, index: video.offset)
-            presentFullScreenVideo(url, isGIF: video.element.kind == .animatedGif, from: tweetCell(for: tweet)?.videoView) { [weak self] in
-                self?.settleVideoPlayback()
-            }
-            InlineVideoPlayback.pauseAll(in: collectionView)
+    /// Opens tapped media full screen rather than navigating into the post.
+    private func openMedia(_ post: Tweet, at position: Int, inRowOf row: Tweet) {
+        guard openMedia(of: post, at: position, inRowOf: row, onClose: { [weak self] in self?.settleVideoPlayback() }) else {
+            if post.restID != focalID { push(ThreadViewController(tweet: post)) }
             return
         }
-        let photoIndices = tweet.media.enumerated().compactMap { index, media -> Int? in
-            if case .photo = media.kind { return index } else { return nil }
-        }
-        guard !photoIndices.isEmpty else {
-            if tweet.restID != focalID { push(ThreadViewController(tweet: tweet)) }
-            return
-        }
-        let start = min(max(0, tappedIndex), photoIndices.count - 1)
-        presentPhotoViewer(for: tweet, photoIndices: photoIndices, startAt: start)
+        InlineVideoPlayback.pauseAll(in: collectionView)
     }
 
     func toggleLike(_ tweet: Tweet, cell: TweetCell?) {
@@ -1233,12 +1220,21 @@ extension ThreadViewController: DetailDockProviding {
 extension ThreadViewController {
     /// Screenshot-QA hook (`UNRAGER_SCREEN=thread:<id>:newest:800`): once the
     /// thread is up, picks each named order and scrolls to each number of
-    /// points in turn, three seconds apart.
+    /// points in turn, three seconds apart. `open-1` opens the post's second
+    /// photo or clip as a tap on it would, `page-2` goes to the third in the
+    /// gallery, and `close` closes it.
     func debugRun(_ steps: [String]) {
         for (index, step) in steps.enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3 * Double(index + 1)) { [weak self] in
                 guard let self else { return }
                 if let sort = ReplySort(rawValue: step) { chooseSort(sort) }
+                if step.hasPrefix("open-"), let post = focalID.flatMap({ self.tweetsByID[$0] }), let position = Int(step.dropFirst(5)) {
+                    openMedia(post, at: position, inRowOf: post)
+                }
+                if step.hasPrefix("page-") {
+                    (presentedViewController as? MediaViewerViewController)?.debugRun([String(step.dropFirst(5))])
+                }
+                if step == "close" { dismiss(animated: true) }
                 if let points = Double(step) {
                     collectionView.setContentOffset(CGPoint(x: 0, y: points), animated: true)
                 }

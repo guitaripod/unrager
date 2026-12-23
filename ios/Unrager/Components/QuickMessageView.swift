@@ -1,5 +1,13 @@
 import UIKit
 
+/// A screen with controls of its own along the bottom, which a message must stay
+/// above.
+@MainActor
+protocol QuickMessageHost: UIViewController {
+    /// The lowest a message may reach, in the screen's own view.
+    var messageFloor: CGFloat { get }
+}
+
 /// A word about what just happened ("Link copied", "Reply posted") in a glass
 /// capsule over the bottom of the screen. It never takes a touch, so scrolling
 /// and tapping carry on underneath, and leaves by itself. A second message takes
@@ -51,6 +59,9 @@ final class QuickMessageView: UIView {
     /// which an iPhone's tab bar is part of, or the top of the iPad's bar.
     private static func floor(of controller: UIViewController, in window: UIWindow) -> CGFloat {
         guard controller.view.window != nil else { return window.safeAreaLayoutGuide.layoutFrame.maxY }
+        if let host = controller as? any QuickMessageHost {
+            return host.view.convert(CGPoint(x: 0, y: host.messageFloor), to: window).y
+        }
         let own = controller.view.convert(controller.view.safeAreaLayoutGuide.layoutFrame, to: window).maxY
         let tabs = sequence(first: controller, next: \.parent).lazy.compactMap { $0 as? PadTabsController }.first
         return min(own, tabs?.bottomBarTop(in: window) ?? own)

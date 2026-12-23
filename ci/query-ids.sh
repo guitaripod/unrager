@@ -19,7 +19,7 @@ cat "$WORK/diff.txt"
 {
   echo "X's live query IDs differ from \`FALLBACK_QUERY_IDS\` in \`src/gql/query_ids.rs\` (exit code $code: 1 is rotated or missing operations, 2 is a broken scraper)."
   echo; echo '```'; head -c 8192 "$WORK/diff.txt"; echo; echo '```'; echo
-  echo "Put the live values in \`src/gql/query_ids.rs\` and \`examples/check_query_ids.rs\`, then ship a patch release (\`CLAUDE.md\` has the steps)."
+  echo "Put the live values in \`src/gql/query_ids.rs\`, then ship a patch release (\`CLAUDE.md\` has the steps)."
 } >"$WORK/body.md"
 R=(-R guitaripod/unrager)
 gh label create query-ids "${R[@]}" --color d93f0b --description "fallback query IDs drifted from live" 2>/dev/null || true

@@ -272,6 +272,9 @@ final class ProfileHeaderView: UIView {
         avatar.alpha = alpha
     }
 
+    /// The name on screen, nil until the account is.
+    var shownName: String? { nameLabel.isHidden ? nil : nameLabel.text }
+
     /// Shows the handle straight away, before the profile request lands.
     func setHandle(_ handle: String) {
         handleLabel.text = "@\(handle)"

@@ -134,12 +134,12 @@ final class ProfileViewController: FeedViewController {
 
     /// Draws the last account details saved for this handle at once, so the
     /// profile opens with its name, bio, counts and banner while the real
-    /// request is on its way. A load that lands first wins, and the fresh
-    /// account always replaces the seed.
+    /// request is on its way. A load that lands first wins, the fresh account
+    /// always replaces the seed, and a server that doesn't answer leaves it.
     private func seedFromCache() {
         Task {
             guard let cached = await ProfileCache.shared.load(handle: handle),
-                  user == nil, loadState == .loading else { return }
+                  user == nil, !loadState.isFinal else { return }
             user = cached.user
             loadState = .loaded
             isFollowing = cached.followedByMe
@@ -251,11 +251,12 @@ final class ProfileViewController: FeedViewController {
         return isFollowing != true
     }
 
-    /// Pushes the current user/follow/basedIn state into both header copies so
-    /// the Posts and Replies tabs always show the same header.
+    /// Pushes the current user/follow/basedIn state into every copy of the
+    /// header, so the tabs always show the same one, and only then has each list
+    /// measure it: a board keeps the height it is told, so one measured before
+    /// the header was filled in would cut the name off.
     private func applyHeaderState() {
         guard isViewLoaded else { return }
-        refreshBoardHeader()
         let width = view.bounds.width
         for header in headers {
             header.setState(loadState)
@@ -273,8 +274,10 @@ final class ProfileViewController: FeedViewController {
         hidesEmptyState = blank
         repliesController?.hidesEmptyState = blank
         mediaController?.hidesEmptyState = blank
-        Self.remeasureHeader(of: collectionView)
-        Self.remeasureHeader(of: repliesController?.collectionView)
+        for feed in [self, repliesController] as [FeedViewController?] {
+            guard let feed else { continue }
+            if feed.usesGrid { feed.refreshBoardHeader() } else { Self.remeasureHeader(of: feed.collectionView) }
+        }
         Self.remeasureHeader(of: mediaController?.collectionView)
     }
 

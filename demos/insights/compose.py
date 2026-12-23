@@ -105,11 +105,6 @@ def fit(layout: Layout, name: str, max_w: float, max_h: float, crop=None, cx=Non
     return Shot(name, x, y, w, crop, label)
 
 
-def bar_crop(layout: Layout, name: str, left_pad=10, right_pad=14, top_pad=16, bottom_pad=16):
-    bar = layout.meta[name]["marks"]["bar"]
-    return (bar[0] - left_pad, bar[1] - top_pad, bar[2] + left_pad + right_pad, bar[3] + top_pad + bottom_pad)
-
-
 CSS = f"""
 @font-face {{ font-family: Inter; src: url("file://{FONTS}/inter-var.woff2") format("woff2"); font-weight: 100 900; }}
 @font-face {{ font-family: Mono; src: url("file://{FONTS}/jetbrains-mono-var.woff2") format("woff2"); font-weight: 100 800; }}

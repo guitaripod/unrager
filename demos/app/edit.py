@@ -32,7 +32,6 @@ SCRIM_STRENGTH = 0.7
 WHITE = (255, 255, 255, 255)
 SKY = (125, 205, 255, 255)
 SUN = (255, 208, 110, 255)
-ROSE = (255, 140, 170, 255)
 
 
 @dataclass(frozen=True)

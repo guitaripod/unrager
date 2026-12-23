@@ -209,17 +209,6 @@ def noise2d(h, w, kx, ky, rng):
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 
-def fbm2d(h, w, base, octs, rng):
-    s, a, tot = 0, 1.0, 0
-    for o in range(octs):
-        kx = base * 2 ** o
-        ky = max(1, int(round(kx * h / w)))
-        s = s + a * noise2d(h, w, kx, ky, rng)
-        tot += a
-        a *= .5
-    return s / tot
-
-
 def ridge(w, y0, amp, base, rng, octs=5, sharp=0.0):
     """Mountain-like ridge line: y position per column, y0 minus amp times fractal noise."""
     s, a, tot = 0, 1.0, 0
@@ -531,17 +520,6 @@ def mesh(w, h, seed, stops, cols, n=7, angle=35, rings=2):
 def banner_mesh(w, h, seed):
     img = mesh(w, h, seed, [(0, "#120d36"), (.5, "#6a2a9a"), (1, "#ff6a8a")], ["#ff9a6a", "#7a5cff", "#ff5c8a", "#3ac6d8", "#ffd08a"], 12, 20, 3)
     return finish(img, seed=seed, vig=.18, bloom=.2)
-
-
-def banner_bokeh(w, h, seed):
-    rng = np.random.default_rng(seed)
-    img = lgrad(w, h, [(0, "#0b2a4a"), (.6, "#1a5a7a"), (1, "#f0a070")], 15)
-    for _ in range(46):
-        cx, cy, r = rng.uniform(0, w), rng.uniform(0, h), rng.uniform(.04, .16) * h
-        d = np.hypot(X(w) - cx, Y(h) - cy) / r
-        prof = (.35 + .65 * smoothstep(.65, 1.0, d)) * (1 - smoothstep(.97, 1.05, d))
-        addl(img, hx(["#ffd9a0", "#ffb3c0", "#bfefff", "#fff2d0"][int(rng.integers(0, 4))]), prof, rng.uniform(.06, .22))
-    return finish(img, seed=seed, vig=.2, bloom=.3)
 
 
 def poster_arches(w, h, seed, pal):

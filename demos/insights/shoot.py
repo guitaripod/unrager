@@ -114,14 +114,6 @@ class Shoot:
         await self.page.wait_for_selector(sel, timeout=timeout)
         await self.page.wait_for_timeout(1200)
 
-    async def article_of(self, post_key: str):
-        pid = self.world.by_key[post_key]["id"]
-        return await self.page.evaluate_handle(
-            """(pid) => { const bar = document.querySelector(`[data-unrager-insights="${pid}"]`);
-                return bar && (bar.closest('article') || bar.closest('[role="link"][data-href]') || bar.parentElement.parentElement.parentElement); }""",
-            pid,
-        )
-
     async def scroll_to(self, post_key: str, top: int = 140):
         pid = self.world.by_key[post_key]["id"]
         await self.page.evaluate(

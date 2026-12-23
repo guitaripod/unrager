@@ -646,7 +646,7 @@ class World:
             {"id": "n2", "type": "Reply", "actors": [actor("tomasbuilds")], "target_tweet_id": self.ids["q2"],
              "target_tweet_snippet": "Details are the whole thing. Saving this one. Also: the way the tab bar tucks away on scroll is the nicest thing I have used all year 🙌",
              "target_media": [], "timestamp": ago(minutes=11)},
-            {"id": "n2b", "type": "Post", "actors": [actor("orbitaldaily")], "target_tweet_id": clip["rest_id"],
+            {"id": "n2b", "type": "Post", "actors": [actor("junocooks")], "target_tweet_id": clip["rest_id"],
              "target_tweet_snippet": clip["text"], "target_tweet_like_count": clip["like_count"],
              "target_media": clip["media"], "timestamp": ago(minutes=20)},
             {"id": "n2c", "type": "CommunityNote", "actors": [],

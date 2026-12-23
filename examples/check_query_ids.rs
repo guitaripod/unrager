@@ -8,7 +8,7 @@
 //! operation is watched the moment it lands — there is no second list to
 //! keep in sync.
 //!
-//! Invoked by the `.github/workflows/query-ids-watch.yml` cron so that a
+//! Invoked by `ci/query-ids.sh` every Monday so that a
 //! rotation opens a tracking issue before users start seeing failures.
 
 use std::collections::BTreeMap;

@@ -1,0 +1,7 @@
+[Unit]
+Description=Compare X's query IDs with unrager's fallbacks
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=%h/Dev/rust/unrager/ci/query-ids.sh

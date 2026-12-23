@@ -11,7 +11,7 @@ Nightly rustc may SIGILL during release LTO. `.cargo/config.toml` sets `RUST_MIN
 
 ## CI gate
 
-Every push runs these three checks. Run locally before committing:
+GitHub runs nothing for this repo; the scripts in `ci/` do, on arch, with the Mac over ssh for what needs macOS. Run before committing:
 
 ```sh
 cargo fmt --all -- --check
@@ -19,9 +19,11 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-CI also lints every feature flavor (`cargo clippy --workspace --all-targets --no-default-features --features tui -- -D warnings`, and again with just `--no-default-features`); code or tests that need `axum` or another server-only dependency must be gated on `feature = "server"`, or the tui and cli flavors stop compiling.
+Then `ci/check.sh` on the commit before pushing: every feature flavor (`tui`, and plain `--no-default-features`), the extension's and UnragerKit's tests, the Mac, and what crates.io would receive. Code or tests that need `axum` or another server-only dependency must be gated on `feature = "server"`, or the tui and cli flavors stop compiling. `--no-mac` skips the Mac when it is off. A pull request from someone else is not checked by anything until you run `ci/check.sh` on its commit; read its changes first, because the check runs its code.
 
 Always run the CI gate after making changes, without waiting to be asked. Then `cargo install --path .` so the user can immediately run the updated binary.
+
+`unrager-query-ids.timer` (systemd --user on arch, units in `ci/systemd/`) runs `ci/query-ids.sh` every Monday and opens an issue when X's query IDs have moved away from the fallbacks.
 
 ## Releasing a new version
 
@@ -30,13 +32,11 @@ Always run the CI gate after making changes, without waiting to be asked. Then `
 3. `cargo check` to update `Cargo.lock`
 4. Commit: `chore: bump version to X.Y.Z` (include the CHANGELOG edit in the same commit)
 5. Tag (no `v` prefix): `git tag X.Y.Z`
-6. Push both: `git push origin master --tags`
-7. The `release` workflow runs CI checks, creates the GitHub release, then publishes `unrager-model` + `unrager` to crates.io — **never create releases manually with `gh release create` or `cargo publish`**
-8. After the workflow completes, edit the GitHub release body and paste the CHANGELOG section verbatim so the release page matches the file
+6. `ci/release.sh X.Y.Z` on arch, with the Mac on. It checks the tag, builds and tries the twelve downloads, and only then pushes master and the tag, makes the GitHub release with the CHANGELOG section as its text, and publishes `unrager-model` + `unrager` to crates.io. **Never do those by hand** (`gh release create`, `cargo publish`); if it stops part way, run it again and it skips what is out. `--build-only` stops before anything is public.
 
 Do NOT force-push tags that already have a release. If post-release fixes are needed, they go into the next version.
 
-The crates.io step reads `CARGO_REGISTRY_TOKEN` from repo secrets. Each publish is guarded by a crates.io existence check, so re-running the workflow (e.g. after a transient failure) won't double-publish — it skips versions that are already uploaded.
+crates.io uses cargo's own login (`~/.cargo/credentials.toml`).
 
 ## Architecture
 
@@ -232,8 +232,8 @@ Integration tests for App state transitions use `tui/test_util.rs` which provide
 
 ## Landing page and README images
 
-The public landing page is https://midgarcorp.cc/unrager/, built from the midgarcorp site repo (`~/Dev/web/midgarcorp`, `src/pages/unrager.astro` and `src/components/landing/Unrager*.astro`; it deploys on push to that repo's master). `site/` here deploys unrager.com, which serves `install.sh`, the download badge and counts (`/api/*`) and an older copy of the landing page; product changes a visitor would notice belong on the midgarcorp page.
+The public landing page is https://midgarcorp.cc/unrager/, built from the midgarcorp site repo (`~/Dev/web/midgarcorp`, `src/pages/unrager.astro` and `src/components/landing/Unrager*.astro`; it deploys on push to that repo's master). `site/` here is unrager.com, deployed with `ci/deploy-site.sh` after its changes are pushed; it serves `install.sh`, the download badge and counts (`/api/*`) and an older copy of the landing page; product changes a visitor would notice belong on the midgarcorp page.
 
 Device-framed images of the iPhone app go through `frames` (see `ios/CLAUDE.md`); the README images below are the exception because they are rendered from the landing page's mocks.
 
-README images (`assets/extension.png`, `popup.png`, `terminal.png`) are rendered from the landing page's mocks, with mocked posts rather than real accounts: `python3 site/og/assets.py` (Playwright). `site/og/render.py` renders the Open Graph card from `site/og/template.html`; the deploy workflow reruns it.
+README images (`assets/extension.png`, `popup.png`, `terminal.png`) are rendered from the landing page's mocks, with mocked posts rather than real accounts: `python3 site/og/assets.py` (Playwright). `site/og/render.py` renders the Open Graph card from `site/og/template.html`; `ci/deploy-site.sh` reruns it.

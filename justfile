@@ -3,9 +3,7 @@ default:
 
 # Run CI gate locally
 ci:
-    cargo fmt --all -- --check
-    cargo clippy --workspace --all-targets -- -D warnings
-    cargo test --workspace
+    ci/check.sh
 
 # Dev: run the API server
 dev-server:

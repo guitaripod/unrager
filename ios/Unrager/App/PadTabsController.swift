@@ -431,10 +431,6 @@ final class PadTabsController: UIViewController {
         return hosts
     }
 
-    private func boardHost(in controller: UIViewController?) -> FeedViewController? {
-        boardHosts(in: controller).first
-    }
-
     private lazy var revealButton: UIBarButtonItem = {
         let item = UIBarButtonItem(
             image: DesignSystem.icon("sidebar.leading", pointSize: 17),

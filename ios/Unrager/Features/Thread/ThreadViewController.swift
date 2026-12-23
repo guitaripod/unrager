@@ -74,12 +74,6 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         return collectionView.cellForItem(at: indexPath) as? TweetCell
     }
 
-    func focalFrame(in view: UIView) -> CGRect? {
-        guard let focalID, let indexPath = dataSource.indexPath(for: focalID),
-              let attributes = collectionView.layoutAttributesForItem(at: indexPath) else { return nil }
-        return collectionView.convert(attributes.frame, to: view)
-    }
-
     private let footer = PagingFooter()
     private var cancellables = Set<AnyCancellable>()
     private var videoSettle: DispatchWorkItem?

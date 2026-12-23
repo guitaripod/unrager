@@ -5,9 +5,6 @@ import Foundation
 /// client and this app) and survives rule changes. Standalone, like
 /// `SocialAPI`, so it ships without touching the shared client.
 public final class FilterAPI: Sendable {
-    /// The most posts the server takes in one request.
-    public static let maxIDsPerRequest = 20
-
     private let transport: HTTPTransport
     private let baseURL: @Sendable () -> URL
 

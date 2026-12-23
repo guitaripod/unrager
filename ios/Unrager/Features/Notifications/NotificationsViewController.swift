@@ -1102,8 +1102,6 @@ extension NotificationsViewController {
         }
     }
 
-    func debugShowMentions() { debugSelect(NotificationCategory.mentions.rawValue) }
-
     /// Screenshot-QA hook: drags to the bottom of the list a few times, a
     /// second apart, so later pages load while it is scrolled.
     func debugScrollToEnd(times: Int, then raw: String? = nil) {

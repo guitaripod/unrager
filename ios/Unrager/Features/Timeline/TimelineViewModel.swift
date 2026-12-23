@@ -406,15 +406,6 @@ final class TimelineViewModel {
         return tweets.value.reduce(0) { $0 + (readIDs.contains($1.restID) ? 0 : 1) }
     }
 
-    /// The data-source index of the first not-yet-seen tweet at or after
-    /// `after`, for the "jump to next unread" affordance. Wraps to the start.
-    func nextUnreadIndex(after current: Int) -> Int? {
-        let all = tweets.value
-        guard !all.isEmpty else { return nil }
-        let ordered = Array((current + 1)..<all.count) + Array(0...max(0, current))
-        return ordered.first { idx in idx < all.count && !readIDs.contains(all[idx].restID) }
-    }
-
     /// Marks every loaded, not-yet-read tweet as seen — the "mark all read"
     /// action (the TUI's `U`). Optimistically flips local state so rows dim and
     /// the unread pill clears immediately, then routes the server write through

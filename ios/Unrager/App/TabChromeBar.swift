@@ -358,7 +358,6 @@ private final class TabChromeRow: UIView {
     private let badge = BadgeCapsule()
     private var row = TabChromeBar.Row(id: "", title: "")
     private var badgeConstraints: [NSLayoutConstraint] = []
-    private var chevronConstraints: [NSLayoutConstraint] = []
 
     var form: TabChromeBar.Form = .rail {
         didSet {

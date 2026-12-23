@@ -8,6 +8,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [0.35.0] — 2026-12-23
 
+- **The terminal client's For You background is in the downloads and on crates.io.** Every copy built by the release carried a placeholder in place of the picture, so only a build from the repository showed it.
+
 - **unrager has a new icon, the same one everywhere.** A post that starts out shouting, in red spikes, and ends up calm, in blue. It replaces three different marks: the extension's in the browser toolbar, the iPhone app's and the site's. On the iPhone it has its own dark, tinted and clear versions.
 
 - **A post's photos and clips are shown together, and browsed together.** A post with both used to show only its first clip, and its photos couldn't be reached at all. Now every photo, clip and GIF has a tile, the clips take turns playing, and one gallery opens them all: swipe between them, or tap or slide along the small pictures at the bottom. A clip carries on from where the feed had it, with its own play, scrub and sound controls, and goes back there when you close.

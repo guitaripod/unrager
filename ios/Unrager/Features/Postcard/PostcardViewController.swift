@@ -32,6 +32,7 @@ final class PostcardViewController: UIViewController {
     private var card: PostcardView?
     private var cardNaturalSize: CGSize = .zero
     private var actionButtons: [UIButton] = []
+    private var shareButton = UIButton()
     private let loadingIndicator = UIActivityIndicatorView(style: .large)
 
     private let swatchRow = UIStackView()
@@ -96,7 +97,6 @@ final class PostcardViewController: UIViewController {
     private func updateExportEnabled() {
         let ready = imagesLoaded && !threadLoading && !exporting
         actionButtons.forEach { $0.isEnabled = ready }
-        navigationItem.rightBarButtonItem?.isEnabled = ready
     }
 
     // MARK: - Chrome
@@ -105,9 +105,6 @@ final class PostcardViewController: UIViewController {
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .cancel,
             primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            image: DesignSystem.icon("square.and.arrow.up"),
-            primaryAction: UIAction { [weak self] _ in self?.share() })
     }
 
     private func configureLayout() {
@@ -156,9 +153,13 @@ final class PostcardViewController: UIViewController {
             previewContainer.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
             previewContainer.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
             previewContainer.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            previewContainer.heightAnchor.constraint(greaterThanOrEqualTo: scrollView.frameLayoutGuide.heightAnchor),
 
-            cardShadow.topAnchor.constraint(equalTo: previewContainer.topAnchor, constant: DesignSystem.Spacing.l),
-            cardShadow.bottomAnchor.constraint(equalTo: previewContainer.bottomAnchor, constant: -DesignSystem.Spacing.l),
+            cardShadow.topAnchor.constraint(
+                greaterThanOrEqualTo: previewContainer.topAnchor, constant: DesignSystem.Spacing.l),
+            cardShadow.bottomAnchor.constraint(
+                lessThanOrEqualTo: previewContainer.bottomAnchor, constant: -DesignSystem.Spacing.l),
+            cardShadow.centerYAnchor.constraint(equalTo: previewContainer.centerYAnchor),
             cardShadow.centerXAnchor.constraint(equalTo: previewContainer.centerXAnchor),
 
             loadingIndicator.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
@@ -189,10 +190,9 @@ final class PostcardViewController: UIViewController {
         metricsSwitch.addAction(UIAction { [weak self] _ in self?.toggleMetrics() }, for: .valueChanged)
         threadSwitch.setOn(options.showsThread, animated: false)
         threadSwitch.addAction(UIAction { [weak self] _ in self?.toggleThread() }, for: .valueChanged)
-        let toggleRow = UIStackView(arrangedSubviews: [nameSwitch, metricsSwitch, threadSwitch])
+        let toggleRow = UIStackView(arrangedSubviews: [nameSwitch, metricsSwitch, threadSwitch, UIView()])
         toggleRow.axis = .horizontal
         toggleRow.spacing = DesignSystem.Spacing.s
-        toggleRow.distribution = .fillEqually
 
         let actions = makeActionRow()
 
@@ -226,11 +226,11 @@ final class PostcardViewController: UIViewController {
         let copy = makeActionButton(title: "Copy", symbol: "doc.on.doc", prominent: false) { [weak self] in
             self?.copyImage()
         }
-        let shareButton = makeActionButton(title: "Share", symbol: "square.and.arrow.up", prominent: false) { [weak self] in
+        shareButton = makeActionButton(title: "Share", symbol: "square.and.arrow.up", prominent: false) { [weak self] in
             self?.share()
         }
         actionButtons = [save, copy, shareButton]
-        let row = UIStackView(arrangedSubviews: [save, copy, shareButton])
+        let row = UIStackView(arrangedSubviews: actionButtons)
         row.axis = .horizontal
         row.spacing = DesignSystem.Spacing.m
         row.distribution = .fillEqually
@@ -239,12 +239,14 @@ final class PostcardViewController: UIViewController {
 
     private func makeActionButton(title: String, symbol: String, prominent: Bool, action: @escaping () -> Void) -> UIButton {
         var config: UIButton.Configuration = prominent ? .filled() : .tinted()
-        config.title = title
+        config.attributedTitle = AttributedString(
+            title, attributes: AttributeContainer([.font: DesignSystem.Typography.rowButton()]))
+        config.titleLineBreakMode = .byTruncatingTail
         config.image = DesignSystem.icon(symbol, pointSize: 16, weight: .semibold)
         config.imagePadding = DesignSystem.Spacing.s
         config.cornerStyle = .large
         config.baseBackgroundColor = DesignSystem.Color.accent
-        config.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
+        config.contentInsets = NSDirectionalEdgeInsets(top: 13, leading: 12, bottom: 13, trailing: 12)
         let button = UIButton(configuration: config)
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return button
@@ -525,7 +527,7 @@ final class PostcardViewController: UIViewController {
         withRenderedImage { [weak self] image in
             guard let self else { return }
             let activity = UIActivityViewController(activityItems: [image], applicationActivities: nil)
-            activity.popoverPresentationController?.barButtonItem = self.navigationItem.rightBarButtonItem
+            activity.popoverPresentationController?.sourceItem = self.shareButton
             self.present(activity, animated: true)
         }
     }
@@ -618,7 +620,6 @@ private final class PostcardSwatch: UIControl {
 
     func setSelected(_ selected: Bool) {
         showsSelection = selected
-        accentDot.isHidden = !selected
         accessibilityTraits = selected ? [.button, .selected] : .button
         applyColors()
     }
@@ -669,14 +670,16 @@ private final class PostcardToggle: UIButton {
     /// Sets the state without reporting it as a change.
     func setOn(_ on: Bool, animated: Bool) {
         isOn = on
-        var config: UIButton.Configuration = on ? .filled() : .tinted()
-        config.title = title
+        var config: UIButton.Configuration = on ? .filled() : .gray()
+        config.attributedTitle = AttributedString(
+            title, attributes: AttributeContainer([.font: DesignSystem.Typography.rowButton()]))
         config.image = on ? DesignSystem.icon("checkmark", pointSize: 12, weight: .bold) : nil
         config.imagePadding = 6
         config.cornerStyle = .capsule
+        config.titleLineBreakMode = .byTruncatingTail
         config.baseBackgroundColor = on ? DesignSystem.Color.accent : nil
         config.baseForegroundColor = on ? .white : DesignSystem.Color.label
-        config.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12)
+        config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
         configuration = config
         accessibilityLabel = title
         accessibilityTraits = on ? [.button, .selected] : .button

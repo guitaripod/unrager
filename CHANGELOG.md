@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **The postcard editor is easier to read.** The card sits in the middle of its space, the options are small chips that no longer look like the buttons under them, every theme shows its accent colour, so the two black ones can be told apart, and Share is in one place. The buttons stay whole at the largest text sizes.
+
 - **A profile's name is whole again on the iPad.** The board under the header was laid out before the header was filled in, so a "Mutual" or "Muted" capsule that arrived late cut the name in half and pushed the handle out. A server that doesn't answer no longer hides a profile the app already has, either.
 
 - **"Link copied" and its like no longer stop the app.** Short messages were alerts that dimmed the screen and took every touch for a second. They are a small capsule over the bottom of the screen now, and scrolling and tapping carry on under it. The notice of new activity drops in below the bar's buttons instead of on top of them, and the words behind either no longer show through. Both have an edge and a soft shadow, so they stand out on a white page too.

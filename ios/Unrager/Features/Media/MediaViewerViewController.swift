@@ -504,7 +504,7 @@ private final class ZoomablePhotoCell: UICollectionViewCell, UIScrollViewDelegat
         contentView.addManaged(spinner)
 
         var failure = UIButton.Configuration.tinted()
-        failure.title = "Couldn't load — tap to retry"
+        failure.title = "Couldn't load. Tap to try again"
         failure.image = DesignSystem.icon("arrow.clockwise", pointSize: 14)
         failure.imagePadding = 6
         failure.cornerStyle = .capsule

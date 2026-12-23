@@ -11,6 +11,7 @@ final class FilterSettingsViewController: UIViewController {
     private let scrollView = UIScrollView()
     private let topicsView = UITextView()
     private let guidanceView = UITextView()
+    private let guidanceHint = UILabel()
     private let strictnessControl = UISegmentedControl(items: FilterStrictness.allCases.map(\.title))
     private let strictnessSummary = UILabel()
     private let strictnessGroup = UIStackView()
@@ -65,6 +66,19 @@ final class FilterSettingsViewController: UIViewController {
         let guidanceGroup = UIStackView()
         fill(guidanceGroup, title: "Extra guidance", body: boxed(guidanceView, minHeight: 88, label: "Extra guidance"),
              note: guidanceNote)
+
+        guidanceHint.text = "Keep science news, even when the headline is loud"
+        guidanceHint.font = DesignSystem.Typography.body()
+        guidanceHint.textColor = DesignSystem.Color.tertiaryLabel
+        guidanceHint.numberOfLines = 0
+        guidanceHint.isAccessibilityElement = false
+        guidanceView.addManaged(guidanceHint)
+        NSLayoutConstraint.activate([
+            guidanceHint.topAnchor.constraint(equalTo: guidanceView.topAnchor, constant: Self.cardInsets.top),
+            guidanceHint.leadingAnchor.constraint(equalTo: guidanceView.leadingAnchor, constant: Self.cardInsets.left),
+            guidanceHint.widthAnchor.constraint(
+                equalTo: guidanceView.widthAnchor, constant: -Self.cardInsets.left - Self.cardInsets.right),
+        ])
 
         builtInLabel.font = DesignSystem.Typography.body()
         builtInLabel.textColor = DesignSystem.Color.label
@@ -184,6 +198,7 @@ final class FilterSettingsViewController: UIViewController {
     private func apply(_ config: FilterConfig) {
         topicsView.text = config.dropTopics.joined(separator: "\n")
         guidanceView.text = config.extraGuidance
+        guidanceHint.isHidden = !guidanceView.text.isEmpty
         if let strictness = config.strictness {
             strictnessControl.selectedSegmentIndex = FilterStrictness.allCases.firstIndex(of: strictness) ?? 1
             strictnessSummary.text = strictness.summary
@@ -287,6 +302,7 @@ final class FilterSettingsViewController: UIViewController {
 
 extension FilterSettingsViewController: UITextViewDelegate {
     func textViewDidChange(_ textView: UITextView) {
+        guidanceHint.isHidden = !guidanceView.text.isEmpty
         refreshSaveState()
     }
 }

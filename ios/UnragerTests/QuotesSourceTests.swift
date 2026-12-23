@@ -42,4 +42,36 @@ struct QuotesSourceTests {
         cell.configure(with: try tweet(quotes: 3), imagesEnabled: false, contentWidth: 390)
         #expect(cell.accessibilityCustomActions?.contains { $0.name == "View quotes" } == false)
     }
+
+    @Test("A list of one post's quotes leaves that post out of its rows, and only that post")
+    @MainActor
+    func impliedQuote() throws {
+        let json = """
+        {"rest_id":"1","author":{"rest_id":"2","handle":"a","name":"Ada","verified":false,
+          "followers":0,"following":0},"created_at":"2026-06-19T12:00:00Z","text":"hi",
+          "reply_count":0,"retweet_count":0,"like_count":0,"quote_count":0,"bookmark_count":0,
+          "quoted_tweet":{"rest_id":"7","author":{"rest_id":"3","handle":"b","name":"Bo","verified":false,
+          "followers":0,"following":0},"created_at":"2026-06-19T11:00:00Z","text":"the quoted words",
+          "reply_count":0,"retweet_count":0,"like_count":0,"quote_count":1,"bookmark_count":0,
+          "url":"https://x.com/b/status/7"},"url":"https://x.com/a/status/1"}
+        """
+        let post = try UnragerJSON.decode(Tweet.self, from: Data(json.utf8))
+        func height(implied: String?) -> CGFloat {
+            let cell = TweetCell(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+            cell.configure(with: post, imagesEnabled: false, contentWidth: 390, impliedQuoteID: implied)
+            return cell.contentView.systemLayoutSizeFitting(
+                CGSize(width: 390, height: 0), withHorizontalFittingPriority: .required,
+                verticalFittingPriority: .fittingSizeLevel).height
+        }
+        #expect(height(implied: "7") < height(implied: nil))
+        #expect(height(implied: "8") == height(implied: nil))
+    }
+
+    @Test("The post over its quotes counts its likes, not the quotes listed below it")
+    @MainActor
+    func headerCounts() throws {
+        #expect(LikedPostCardView.entries(for: try tweet(quotes: 3), about: .quotes).isEmpty)
+        #expect(QuotesHeaderView.countText(1) == "1 quote")
+        #expect(QuotesHeaderView.countText(1234) == "1.2K quotes")
+    }
 }

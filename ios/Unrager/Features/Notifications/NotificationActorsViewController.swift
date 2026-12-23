@@ -26,7 +26,7 @@ final class NotificationActorsViewController: UIViewController {
     /// "And 47 others X doesn't list here.", or nil when X listed everyone.
     static func othersNote(_ othersCount: Int) -> String? {
         guard othersCount > 0 else { return nil }
-        return "And \(othersCount) other\(othersCount == 1 ? "" : "s") X doesn't list here."
+        return "And \(othersCount.formatted()) other\(othersCount == 1 ? "" : "s") X doesn't list here."
     }
 
     private lazy var registration = UICollectionView.CellRegistration<UserRowCell, String> {

@@ -60,6 +60,7 @@ struct NotificationsLogicTests {
         #expect(NotificationPresentation.whoText(for: try notif("a", actors: ["ann", "bo"], others: 41, at: 1))
                 == "ann, bo and 41 others")
         #expect(NotificationPresentation.whoText(for: try notif("a", actors: ["ann"], others: 1, at: 1)) == "ann and 1 other")
+        #expect(NotificationPresentation.whoText(for: try notif("a", actors: ["ann"], others: 1201, at: 1)) == "ann and 1.2K others")
     }
 
     @Test("The raw type decides the style, whatever its case or underscores")
@@ -243,6 +244,7 @@ struct NotificationsLogicTests {
         #expect(NotificationActorsViewController.othersNote(0) == nil)
         #expect(NotificationActorsViewController.othersNote(1) == "And 1 other X doesn't list here.")
         #expect(NotificationActorsViewController.othersNote(47) == "And 47 others X doesn't list here.")
+        #expect(NotificationActorsViewController.othersNote(1201) == "And \(1201.formatted()) others X doesn't list here.")
     }
 
     @Test("Diagnostics say when the last check ran and why it failed")

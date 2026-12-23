@@ -150,6 +150,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 if let n = try? UnragerJSON.decode(XNotification.self, from: Data(json.utf8)) {
                     root.showNotificationToast([n])
                 }
+            case "message":
+                homeNav()?.topViewController?.showToast("Link copied", symbol: "link", stay: .untilReplaced)
             case "notifications":
                 let list = root.debugSelect(.notifications)?.viewControllers.first as? NotificationsViewController
                 if parts.count > 1 { list?.debugSelect(parts[1]) }
@@ -194,7 +196,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 root.selectedIndex = 3
                 let changelog = ChangelogViewController()
                 Self.pushSettings(changelog, in: root)
-                if parts.count > 1, parts[1] == "end" { changelog.debugScrollToEnd() }
+                if parts.count > 1, parts[1] == "end" { changelog.debugOpenFirst() }
             case "userlist" where parts.count > 2:
                 let mode: UserListViewController.Mode = parts[2] == "following" ? .following : .followers
                 homeNav()?.pushViewController(UserListViewController(userID: parts[1], mode: mode), animated: false)

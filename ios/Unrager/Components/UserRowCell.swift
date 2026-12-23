@@ -74,12 +74,11 @@ final class UserRowCell: UICollectionViewListCell {
     private let metaSpacer = UIView()
     private let ring = AvatarRingView(lineWidth: UserRowCell.ringWidth)
     private let followButton = UIButton(type: .system)
-    /// The Follow button beside the name, or, at the accessibility text
-    /// sizes, under the text where the name keeps the row's whole width.
-    private var besideText: [NSLayoutConstraint] = []
-    private var underText: [NSLayoutConstraint] = []
-    private var textToEdge: NSLayoutConstraint!
-    private var textBottom: NSLayoutConstraint!
+    /// The names with the Follow button beside them, and under both the bio,
+    /// which takes the row's whole width. At the accessibility text sizes the
+    /// button goes last, so the name keeps the width to itself.
+    private let head = UIStackView()
+    private let column = UIStackView()
     private var boundID: String?
     private var avatarTask: Task<Void, Never>?
     private var following: Bool?
@@ -126,14 +125,16 @@ final class UserRowCell: UICollectionViewListCell {
         bioLabel.textColor = DesignSystem.Color.label
         bioLabel.numberOfLines = 2
 
-        let texts = UIStackView(arrangedSubviews: [nameRow, metaRow, bioLabel])
-        texts.axis = .vertical
-        texts.spacing = 1
-        texts.setCustomSpacing(DesignSystem.Spacing.xs, after: metaRow)
-        let tail = UIView()
-        tail.setContentHuggingPriority(UILayoutPriority(1), for: .vertical)
-        texts.addArrangedSubview(tail)
-        texts.setCustomSpacing(0, after: bioLabel)
+        let names = UIStackView(arrangedSubviews: [nameRow, metaRow])
+        names.axis = .vertical
+        names.spacing = 1
+        head.addArrangedSubview(names)
+        head.alignment = .center
+        head.spacing = DesignSystem.Spacing.m
+        column.addArrangedSubview(head)
+        column.addArrangedSubview(bioLabel)
+        column.axis = .vertical
+        column.spacing = DesignSystem.Spacing.xs
 
         applyFonts()
 
@@ -141,38 +142,22 @@ final class UserRowCell: UICollectionViewListCell {
         followButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         followButton.addAction(UIAction { [weak self] _ in self?.onToggleFollow?() }, for: .touchUpInside)
 
-        for view in [avatar, texts, followButton] {
+        for view in [avatar, column] {
             view.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview(view)
         }
         contentView.addSubview(ring)
-        textToEdge = texts.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -DesignSystem.Spacing.l)
-        textBottom = texts.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -DesignSystem.Spacing.m)
-        textBottom.priority = .defaultHigh
-        let buttonBottom = followButton.bottomAnchor.constraint(
-            equalTo: contentView.bottomAnchor, constant: -DesignSystem.Spacing.m)
-        buttonBottom.priority = .defaultHigh
-        besideText = [
-            texts.trailingAnchor.constraint(equalTo: followButton.leadingAnchor, constant: -DesignSystem.Spacing.m),
-            followButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -DesignSystem.Spacing.l),
-            followButton.topAnchor.constraint(equalTo: contentView.topAnchor, constant: DesignSystem.Spacing.m),
-            textBottom,
-        ]
-        underText = [
-            textToEdge,
-            followButton.leadingAnchor.constraint(equalTo: texts.leadingAnchor),
-            followButton.topAnchor.constraint(equalTo: texts.bottomAnchor, constant: DesignSystem.Spacing.s),
-            buttonBottom,
-        ]
         NSLayoutConstraint.activate([
             avatar.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: DesignSystem.Spacing.l),
             avatar.topAnchor.constraint(equalTo: contentView.topAnchor, constant: DesignSystem.Spacing.m),
             avatar.widthAnchor.constraint(equalToConstant: Self.avatarSize),
             avatar.heightAnchor.constraint(equalToConstant: Self.avatarSize),
             avatar.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -DesignSystem.Spacing.m),
-            texts.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: DesignSystem.Spacing.m),
-            texts.topAnchor.constraint(equalTo: contentView.topAnchor, constant: DesignSystem.Spacing.m + 1),
-            separatorLayoutGuide.leadingAnchor.constraint(equalTo: texts.leadingAnchor),
+            column.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: DesignSystem.Spacing.m),
+            column.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -DesignSystem.Spacing.l),
+            column.topAnchor.constraint(equalTo: contentView.topAnchor, constant: DesignSystem.Spacing.m + 1),
+            column.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -DesignSystem.Spacing.m),
+            separatorLayoutGuide.leadingAnchor.constraint(equalTo: column.leadingAnchor),
         ] + ring.surrounding(avatar, gap: Self.ringGap))
         arrangeFollowButton(shown: false)
     }
@@ -197,7 +182,7 @@ final class UserRowCell: UICollectionViewListCell {
         seal.isHidden = !row.verified
         handleLabel.text = "@\(row.handle)"
         bioLabel.attributedText = row.bio.map {
-            TwemojiText.attributed($0, font: DesignSystem.Typography.metric(), color: DesignSystem.Color.label)
+            TwemojiText.attributed(Self.oneParagraph($0), font: DesignSystem.Typography.metric(), color: DesignSystem.Color.label)
         }
         bioLabel.isHidden = row.bio == nil
         let standing = detailed ? row.standing : nil
@@ -217,6 +202,12 @@ final class UserRowCell: UICollectionViewListCell {
                 return true
             }]
         }
+    }
+
+    /// A bio with its line breaks folded into spaces, so its two lines are spent
+    /// on words.
+    static func oneParagraph(_ bio: String) -> String {
+        bio.split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 
     /// The phrase after the handle and the ring around the avatar: who follows
@@ -293,7 +284,6 @@ final class UserRowCell: UICollectionViewListCell {
     /// Shows Follow or Following, or no button when the list can't tell.
     private func showFollow(_ state: Bool?, title: String) {
         following = state
-        followButton.isHidden = state == nil
         arrangeFollowButton(shown: state != nil)
         guard let state else { return }
         var config = state ? UIButton.Configuration.gray() : UIButton.Configuration.filled()
@@ -321,12 +311,10 @@ final class UserRowCell: UICollectionViewListCell {
         metaRow.axis = stacked ? .vertical : .horizontal
         metaRow.alignment = stacked ? .leading : .firstBaseline
         metaSpacer.isHidden = stacked
-        NSLayoutConstraint.deactivate(besideText + underText + [textToEdge, textBottom])
-        switch (shown, stacked) {
-        case (true, false): NSLayoutConstraint.activate(besideText)
-        case (true, true): NSLayoutConstraint.activate(underText)
-        case (false, _): NSLayoutConstraint.activate([textToEdge, textBottom])
-        }
+        column.alignment = stacked ? .leading : .fill
+        let home = stacked ? column : head
+        if shown, followButton.superview !== home { home.addArrangedSubview(followButton) }
+        followButton.isHidden = !shown
     }
 
     override func prepareForReuse() {

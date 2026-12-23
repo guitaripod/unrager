@@ -370,7 +370,15 @@ final class RootViewController: UIViewController {
             [weak self] in self?.handleToastTap(notifications)
         }
         activeToast = toast
-        toast.present(in: view.window ?? view)
+        toast.present(in: view.window ?? view, below: barDepth())
+    }
+
+    /// How far the navigation bar on screen reaches below the status bar, for a
+    /// toast that drops in under its buttons. Zero while something covers it.
+    private func barDepth() -> CGFloat {
+        guard presentedViewController == nil, let window = view.window,
+              let nav = selectedViewController as? UINavigationController, !nav.isNavigationBarHidden else { return 0 }
+        return max(0, nav.navigationBar.convert(nav.navigationBar.bounds, to: window).maxY - window.safeAreaInsets.top)
     }
 
     private func handleToastTap(_ notifications: [XNotification]) {

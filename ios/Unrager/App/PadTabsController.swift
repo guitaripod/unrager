@@ -907,6 +907,13 @@ final class PadTabsController: UIViewController {
         }
     }
 
+    /// Where the bar starts, for a message that has to stay above it; nil while
+    /// the tabs run down the side.
+    func bottomBarTop(in window: UIWindow) -> CGFloat? {
+        guard layout.chrome == .bottom, chrome.window === window else { return nil }
+        return chrome.convert(chrome.bounds, to: window).minY
+    }
+
     /// Under a bar the screens keep their feet clear of it; beside a rail they
     /// run the full height. The bar floats over the page — no backdrop of its
     /// own beyond its glass — so every list inside a tab is given its height as a

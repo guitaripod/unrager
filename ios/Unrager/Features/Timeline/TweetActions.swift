@@ -118,7 +118,7 @@ extension TweetActionHandling {
 
     /// Pushes the list of posts quoting `tweet`.
     func openQuotes(of tweet: Tweet) {
-        navigationController?.pushViewController(QuotesViewController(tweetID: tweet.restID), animated: true)
+        navigationController?.pushViewController(QuotesViewController(tweetID: tweet.restID, tweet: tweet), animated: true)
     }
 
     /// Whether the row offers Delete (see `OwnPost.canDelete`).
@@ -220,33 +220,6 @@ extension UIView {
 }
 
 extension UIViewController {
-    /// A brief, self-dismissing message — a title-less alert that closes itself
-    /// after a second.
-    func showToast(_ message: String) {
-        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        alert.view.accessibilityIdentifier = Self.toastIdentifier
-        presentReplacingToast(alert) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                if alert.presentingViewController != nil { alert.dismiss(animated: true) }
-            }
-        }
-    }
-
-    /// Presents `controller`, first closing a toast that is still up rather
-    /// than letting it block the new one ("Saving…" giving way to "Saved to
-    /// Photos", or to the alert saying why saving failed).
-    func presentReplacingToast(_ controller: UIViewController, completion: (() -> Void)? = nil) {
-        let show: () -> Void = { [weak self] in self?.present(controller, animated: true, completion: completion) }
-        if let toast = presentedViewController as? UIAlertController,
-           toast.view.accessibilityIdentifier == Self.toastIdentifier {
-            toast.dismiss(animated: false, completion: show)
-        } else {
-            show()
-        }
-    }
-
-    private static var toastIdentifier: String { "unrager.toast" }
-
     /// One Save action for a lone attachment, or a "Save media" submenu with
     /// "Save all (N)" plus a per-item list when a tweet carries several. Each
     /// item's `index` is its RAW `tweet.media` offset (the proxy addresses media
@@ -286,13 +259,13 @@ extension UIViewController {
     private func saveMedia(tweetID: String, index: Int, isVideo: Bool) {
         let url = AppEnvironment.shared.api.mediaURL(tweetID: tweetID, index: index, original: !isVideo)
         guard MediaSaver.inFlight.insert(url).inserted else { return }
-        showToast("Saving…")
+        showToast("Saving…", symbol: "arrow.down.circle", stay: .untilReplaced)
         Task {
             defer { MediaSaver.inFlight.remove(url) }
             do {
                 try await MediaSaver.save(from: url, isVideo: isVideo)
                 Haptics.success()
-                showToast("Saved to Photos")
+                showToast("Saved to Photos", symbol: "checkmark")
             } catch {
                 AppLogger.shared.warn("save media failed: \(error)", category: .media)
                 presentReplacingToast(MediaSaver.alert(for: error))
@@ -307,7 +280,7 @@ extension UIViewController {
         let urls = items.map { api.mediaURL(tweetID: tweetID, index: $0.index, original: !$0.isVideo) }
         guard urls.allSatisfy({ !MediaSaver.inFlight.contains($0) }) else { return }
         MediaSaver.inFlight.formUnion(urls)
-        showToast("Saving \(items.count)…")
+        showToast("Saving \(items.count)…", symbol: "arrow.down.circle", stay: .untilReplaced)
         Task {
             defer { MediaSaver.inFlight.subtract(urls) }
             var saved = 0
@@ -325,7 +298,7 @@ extension UIViewController {
             }
             if saved == items.count {
                 Haptics.success()
-                showToast("Saved \(saved) to Photos")
+                showToast("Saved \(saved) to Photos", symbol: "checkmark")
             } else if saved > 0 {
                 Haptics.success()
                 showToast("Saved \(saved) of \(items.count)")

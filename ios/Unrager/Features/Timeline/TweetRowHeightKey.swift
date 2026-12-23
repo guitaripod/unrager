@@ -18,6 +18,7 @@ struct TweetRowHeightKey: Hashable {
     private let contentWidth: CGFloat
     private let imagesEnabled: Bool
     private let card: Bool
+    private let quoteLeftOut: Bool
     private let awaitedEmoji: Int
     private let textSize: CGFloat
     private let category: UIContentSizeCategory
@@ -28,7 +29,7 @@ struct TweetRowHeightKey: Hashable {
     @MainActor
     init?(
         tweet: Tweet, body: String, caption: String?, repost: String?, bodyLines: Int, indent: Int,
-        contentWidth: CGFloat, imagesEnabled: Bool, card: Bool, awaitedEmoji: Int, category: UIContentSizeCategory
+        contentWidth: CGFloat, imagesEnabled: Bool, card: Bool, quoteLeftOut: Bool = false, awaitedEmoji: Int, category: UIContentSizeCategory
     ) {
         let posts = [tweet] + tweet.quoteChain
         guard !posts.contains(where: { $0.media.contains(where: Self.resizesItself) }) else { return nil }
@@ -45,6 +46,7 @@ struct TweetRowHeightKey: Hashable {
         self.contentWidth = contentWidth
         self.imagesEnabled = imagesEnabled
         self.card = card
+        self.quoteLeftOut = quoteLeftOut
         self.awaitedEmoji = awaitedEmoji
         textSize = DesignSystem.Typography.body().pointSize
         self.category = category

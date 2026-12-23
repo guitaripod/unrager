@@ -219,6 +219,8 @@ enum DesignSystem {
             UIFontMetrics(forTextStyle: .subheadline).scaledFont(
                 for: .systemFont(ofSize: 14 * scale, weight: .semibold), maximumPointSize: 22)
         }
+        /// What an empty screen says is missing.
+        static func emptyTitle() -> UIFont { scaled(.title3, size: 20, weight: .bold) }
         static func title() -> UIFont { scaled(.title2, size: 22, weight: .heavy) }
         /// A peek card's person: a step above a row's name, capped so a long
         /// name and its seal still fit a narrow card at the accessibility sizes.

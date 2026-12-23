@@ -25,35 +25,26 @@ final class HiddenPostsViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    private lazy var registration = UICollectionView.CellRegistration<UICollectionViewListCell, String> {
+    private lazy var registration = UICollectionView.CellRegistration<HiddenPostCell, String> {
         [weak self] cell, _, id in
         guard let self, let post = self.postsByID[id] else { return }
-        var content = UIListContentConfiguration.subtitleCell()
-        content.text = "Hidden: \(post.reason ?? "the filter")"
-        content.textProperties.color = DesignSystem.Color.accent
-        content.textProperties.font = DesignSystem.Typography.handle()
-        content.secondaryAttributedText = TwemojiText.attributed(
-            "@\(post.tweet.author.handle): \(Self.singleLine(post.tweet.text))",
-            font: DesignSystem.Typography.body(), color: DesignSystem.Color.label)
-        content.secondaryTextProperties.numberOfLines = 5
-        cell.contentConfiguration = content
-        cell.accessories = [.customView(configuration: .init(
-            customView: self.showButton(for: post), placement: .trailing(), maintainsFixedSize: true))]
-        cell.accessibilityLabel = "Hidden: \(post.reason ?? "the filter"). @\(post.tweet.author.handle): \(post.tweet.text)"
-        cell.accessibilityHint = "Opens the post."
-        cell.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Show this post") { [weak self] _ in
-            self?.show(post)
-            return true
-        }]
+        cell.configure(with: post)
+        cell.onShow = { [weak self] in self?.show(post) }
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = DesignSystem.Color.background
         navigationItem.largeTitleDisplayMode = .never
+        navigationItem.rightBarButtonItem = rulesButton()
 
         var config = UICollectionLayoutListConfiguration(appearance: .plain)
         config.backgroundColor = .clear
+        config.itemSeparatorHandler = { indexPath, separators in
+            var separators = separators
+            if indexPath.item == 0 { separators.topSeparatorVisibility = .hidden }
+            return separators
+        }
         config.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
             guard let self, self.isAtRootOfStack, let id = self.dataSource.itemIdentifier(for: indexPath),
                   let post = self.postsByID[id] else { return nil }
@@ -98,6 +89,15 @@ final class HiddenPostsViewController: UIViewController {
             }
     }
 
+    /// The way from a post hidden by mistake to the rule that hid it.
+    private func rulesButton() -> UIBarButtonItem {
+        let item = UIBarButtonItem(image: DesignSystem.icon("slider.horizontal.3"), primaryAction: UIAction { [weak self] _ in
+            self?.navigationController?.pushViewController(FilterSettingsViewController(), animated: true)
+        })
+        item.accessibilityLabel = "Filter rules"
+        return item
+    }
+
     private func apply(_ posts: [HiddenPost]) {
         let newest = Array(posts.reversed())
         postsByID = Dictionary(newest.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -106,23 +106,6 @@ final class HiddenPostsViewController: UIViewController {
         snapshot.appendItems(newest.map(\.id))
         dataSource.apply(snapshot, animatingDifferences: true)
         emptyState.isHidden = !newest.isEmpty
-    }
-
-    /// The post's text with its line breaks folded into spaces, so a preview
-    /// spends its lines on words rather than blank gaps.
-    private static func singleLine(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline).joined(separator: " ")
-    }
-
-    private func showButton(for post: HiddenPost) -> UIButton {
-        var config = UIButton.Configuration.tinted()
-        config.title = "Show"
-        config.cornerStyle = .capsule
-        let button = UIButton(configuration: config)
-        button.addAction(UIAction { [weak self] _ in self?.show(post) }, for: .touchUpInside)
-        button.accessibilityLabel = "Show this post"
-        button.frame = CGRect(origin: .zero, size: button.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize))
-        return button
     }
 
     /// Opens the hidden post. On a pushed list it rides the leftward swipe beside

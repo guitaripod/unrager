@@ -276,6 +276,7 @@ final class AskConversationViewController: UIViewController {
             turns.append(AskTurn(role: .user, text: prompt))
             turns.append(AskTurn(role: .assistant, text: answer))
             pendingPrompt = nil
+            navigationItem.leftBarButtonItem = answerCopyButton { [weak self] in self?.turns.last?.text }
             UIAccessibility.post(notification: .announcement, argument: "Answer ready")
         }
         render()
@@ -289,19 +290,23 @@ final class AskConversationViewController: UIViewController {
         follower.renderNow()
     }
 
-    /// Rebuilds the transcript: each user question as a bold accent line, each
+    /// Rebuilds the transcript: each user question as a heading, each
     /// answer rendered as markdown (finished answers are rendered once and
     /// kept); the in-flight answer streams at the bottom, followed by any
     /// failure.
     private func transcript() -> NSAttributedString {
         let transcript = NSMutableAttributedString()
-        func separate() { if transcript.length > 0 { transcript.append(NSAttributedString(string: "\n\n")) } }
+        func separate(before question: Bool = false) {
+            guard transcript.length > 0 else { return }
+            let height = question ? 28.0 : 10.0
+            transcript.append(NSAttributedString(string: "\n\n", attributes: [.font: UIFont.systemFont(ofSize: height * 0.6)]))
+        }
         for (index, turn) in turns.enumerated() {
-            separate()
+            separate(before: turn.role == .user)
             transcript.append(renderedTurn(turn, at: index))
         }
         if let pendingPrompt {
-            separate()
+            separate(before: true)
             transcript.append(Self.questionText(pendingPrompt))
         }
         if let streamingAnswer {
@@ -329,12 +334,11 @@ final class AskConversationViewController: UIViewController {
 
     private static func questionText(_ text: String) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
-            .font: DesignSystem.Typography.body().withWeight(.semibold),
-            .foregroundColor: DesignSystem.Color.accent])
+            .font: DesignSystem.Typography.emptyTitle(), .foregroundColor: DesignSystem.Color.label])
     }
 
     private static var placeholderText: NSAttributedString {
-        NSAttributedString(string: "…", attributes: [
+        NSAttributedString(string: "Thinking…", attributes: [
             .font: DesignSystem.Typography.body(), .foregroundColor: DesignSystem.Color.secondaryLabel])
     }
 
@@ -355,11 +359,5 @@ extension AskConversationViewController: UITextFieldDelegate {
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         sendFromField()
         return false
-    }
-}
-
-private extension UIFont {
-    func withWeight(_ weight: UIFont.Weight) -> UIFont {
-        UIFont.systemFont(ofSize: pointSize, weight: weight)
     }
 }

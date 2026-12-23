@@ -6,6 +6,22 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **"Link copied" and its like no longer stop the app.** Short messages were alerts that dimmed the screen and took every touch for a second. They are a small capsule over the bottom of the screen now, and scrolling and tapping carry on under it. The notice of new activity drops in below the bar's buttons instead of on top of them, and the words behind either no longer show through.
+
+- **Hidden posts look like posts.** Each row has the author's picture, name and time, the first photo and the text at reading size, over the rule that hid it and Show. A button in the bar opens the filter rules, for when one hides too much.
+
+- **A post's quotes are listed under the post itself.** The post heads the page once, with its counts, and the rows leave it out, so three quotes fit where one did.
+
+- **What's new can be skimmed.** Every change is a line with the start of its explanation, and a tap opens the rest. Versions are headings with their dates, and all of them are there without a button.
+
+- **Ask, Brief and Translate are easier to read and to keep.** The half-height sheet is a solid page, where a photo in the feed used to show through the answer in dark mode. A finished answer has a Copy button, a question reads as a heading, and the wait says "Thinking…".
+
+- **A reply shows the post it answers, picture and all, and a ring fills as you write.** The ring starts counting down for the last twenty characters, and turns red when the text is too long. A quote gets the same card.
+
+- **Settings says more with less.** Notification kinds have their own icons and shorter notes, and the delivery checks fold behind one row that says whether the last one worked. Edit Tabs matches the other pages in light mode, and the filter's Extra guidance shows an example of what to write.
+
+- **Nothing here, and what went wrong, are said properly.** Empty and failed screens have a title you can read and a real Try again button, an article that can't be opened no longer leaves a grey block where its cover would be, people's bios use the whole row, large counts are shortened everywhere ("1.2K others"), and the "updated 2m ago" note shortens or steps aside when the bar has no room instead of covering the first post.
+
 - **Search offers something as you type, and its kinds of result are a tap apart.** Under the field are your recent searches, each removable, and as you type the ones that match, a search for what is typed, a jump to that account, or the post behind a pasted link. Top, Latest, People, Photos and Videos sit on chips over the results instead of in a menu.
 
 - **A thread's replies sort from chips right above them, over the whole conversation.** Top, Newest and Most liked sit between the post and its replies and stay under the bar while they scroll, so the order in use is always in sight and one tap changes it. The old menu behind an arrows icon only shuffled the replies already loaded: on a post with hundreds of replies, Newest put the best-ranked ones in date order and never showed the newest. X now ranks the whole conversation, later pages keep the order, and a reply keeps the answers under it. The replies fade back until the new order lands, a reader further down starts at its first reply, and an order already read comes back at once. The choice carries over to the next thread, and a post with fewer than three replies has no chips. Most replies, Most reposts and Most views are gone, as X can't rank by them.

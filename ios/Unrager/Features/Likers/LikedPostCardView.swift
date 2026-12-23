@@ -10,20 +10,40 @@ struct LikedPost {
     var isEmpty: Bool { tweet == nil && (snippet ?? "").isEmpty }
 }
 
-/// The post card at the top of the Liked by list: the author, the text, the
-/// first attachment and the counts that aren't likes (the ring carries those),
-/// on a card with a spine in the author's own handle colour, a glow of the like
-/// colour in one corner and a faint heart behind the counts. Tapping it opens
-/// the post.
+/// The post card at the top of the Liked by and Quotes lists: the author, the
+/// text, the first attachment and the counts the screen doesn't already show,
+/// on a card with a spine in the author's own handle colour, a glow in one
+/// corner and a faint mark of what the list is about behind the counts. Tapping
+/// it opens the post.
 final class LikedPostCardView: UIView {
+    /// What the list under the card holds.
+    enum Subject {
+        case likes, quotes
+
+        var symbol: String {
+            switch self {
+            case .likes: return "heart.fill"
+            case .quotes: return "quote.closing"
+            }
+        }
+
+        var tint: UIColor {
+            switch self {
+            case .likes: return DesignSystem.Color.like
+            case .quotes: return DesignSystem.Color.quote
+            }
+        }
+    }
+
     var onOpen: (() -> Void)?
 
+    private let subject: Subject
     private static let padding: CGFloat = 14
     private static let spineWidth: CGFloat = 4
 
     private let spine = UIView()
     private let glow = CAGradientLayer()
-    private let watermark = UIImageView(image: DesignSystem.icon("heart.fill", pointSize: 120, weight: .black))
+    private let watermark: UIImageView
     private let avatar = AsyncImageView(frame: .zero)
     private let nameLabel = UILabel()
     private let seal = UIImageView(image: DesignSystem.icon("checkmark.seal.fill", pointSize: 13))
@@ -47,8 +67,10 @@ final class LikedPostCardView: UIView {
         let width: CGFloat
     }
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init(subject: Subject = .likes) {
+        self.subject = subject
+        watermark = UIImageView(image: DesignSystem.icon(subject.symbol, pointSize: 120, weight: .black))
+        super.init(frame: .zero)
         backgroundColor = DesignSystem.Color.surface
         layer.cornerRadius = 22
         layer.cornerCurve = .continuous
@@ -164,9 +186,9 @@ final class LikedPostCardView: UIView {
     }
 
     private func paintGlow() {
-        let like = DesignSystem.Color.like.resolvedColor(with: traitCollection)
-        glow.colors = [like.withAlphaComponent(0.2).cgColor, like.withAlphaComponent(0).cgColor]
-        watermark.tintColor = like.withAlphaComponent(0.06)
+        let tint = subject.tint.resolvedColor(with: traitCollection)
+        glow.colors = [tint.withAlphaComponent(0.2).cgColor, tint.withAlphaComponent(0).cgColor]
+        watermark.tintColor = tint.withAlphaComponent(0.06)
     }
 
     func prepareForReuse() {
@@ -218,7 +240,7 @@ final class LikedPostCardView: UIView {
         media.configure(with: tweet, imagesEnabled: AppSettings.imagesEnabled, contentWidth: width)
         mediaHolder.isHidden = media.isHidden
         mediaRow.isHidden = media.isHidden
-        let entries = Self.entries(for: tweet)
+        let entries = Self.entries(for: tweet, about: subject)
         let beside = Self.statsFitBeside(mediaWidth: width, contentWidth: contentWidth) && !media.isHidden
         showStats(entries, beside: beside)
         accessibilityLabel = "Post by \(tweet.author.name), @\(tweet.author.handle). \(body.string). "
@@ -270,13 +292,15 @@ final class LikedPostCardView: UIView {
         let noun: String
     }
 
-    /// The counts that aren't likes (the ring carries those), left out when
-    /// zero.
-    static func entries(for tweet: Tweet) -> [Entry] {
+    /// The counts under the post, without the one the screen itself is about
+    /// and those that are zero.
+    static func entries(for tweet: Tweet, about subject: Subject = .likes) -> [Entry] {
         [
             Entry(symbol: "bubble.left", count: tweet.replyCount, noun: "replies"),
             Entry(symbol: "arrow.2.squarepath", count: tweet.retweetCount, noun: "reposts"),
-            Entry(symbol: "quote.bubble", count: tweet.quoteCount, noun: "quotes"),
+            subject == .likes
+                ? Entry(symbol: "quote.bubble", count: tweet.quoteCount, noun: "quotes")
+                : Entry(symbol: "heart", count: tweet.likeCount, noun: "likes"),
             Entry(symbol: "eye", count: tweet.viewCount ?? 0, noun: "views"),
         ].filter { $0.count > 0 }
     }

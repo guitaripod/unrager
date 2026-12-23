@@ -225,6 +225,7 @@ struct SettingsTextSizeConfiguration: UIContentConfiguration {
 
 @MainActor
 final class SettingsTextSizeView: UIView, UIContentView {
+    private let tile = UIImageView(image: IconTile.image(symbol: "textformat.size", color: .systemBlue))
     private let title = UILabel()
     private let valueLabel = UILabel()
     private let slider = UISlider()
@@ -253,10 +254,13 @@ final class SettingsTextSizeView: UIView, UIContentView {
         preview.numberOfLines = 0
         preview.textColor = DesignSystem.Color.label
 
-        let header = UIStackView(arrangedSubviews: [title, UIView(), valueLabel])
+        tile.setContentHuggingPriority(.required, for: .horizontal)
+        let header = UIStackView(arrangedSubviews: [tile, title, UIView(), valueLabel])
+        header.alignment = .center
+        header.setCustomSpacing(14, after: tile)
         let column = UIStackView(arrangedSubviews: [header, slider, preview])
         column.axis = .vertical
-        column.spacing = 10
+        column.spacing = 12
         addManaged(column)
         column.pinEdges(to: self, insets: UIEdgeInsets(top: 12, left: 20, bottom: 12, right: 20))
         NotificationCenter.default.addObserver(

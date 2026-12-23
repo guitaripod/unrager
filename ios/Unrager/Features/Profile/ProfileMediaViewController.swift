@@ -442,7 +442,7 @@ final class ProfileMediaViewController: UIViewController {
         } else if loadError != nil, hasRows {
             footer.set(.failed("Couldn't load more"))
         } else if viewModel.isExhausted, hasRows {
-            footer.set(.note("That's all of its media"))
+            footer.set(.note("That's all the media"))
         } else {
             footer.set(.hidden)
         }

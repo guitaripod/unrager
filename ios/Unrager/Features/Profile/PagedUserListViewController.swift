@@ -251,8 +251,9 @@ class PagedUserListViewController: UIViewController {
             let isHeader = hasHeader && sectionIndex == 0
             var config = UICollectionLayoutListConfiguration(appearance: .plain)
             config.backgroundColor = .clear
-            config.itemSeparatorHandler = { _, configuration in
+            config.itemSeparatorHandler = { indexPath, configuration in
                 var configuration = configuration
+                if indexPath.item == 0, !hasHeader { configuration.topSeparatorVisibility = .hidden }
                 if isHeader {
                     configuration.topSeparatorVisibility = .hidden
                     configuration.bottomSeparatorVisibility = .hidden

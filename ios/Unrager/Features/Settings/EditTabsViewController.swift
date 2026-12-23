@@ -24,6 +24,7 @@ final class EditTabsViewController: UIViewController {
 
         var config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
         config.headerMode = .supplementary
+        config.backgroundColor = .clear
         config.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
             self?.removeSwipe(at: indexPath)
         }
@@ -62,9 +63,12 @@ final class EditTabsViewController: UIViewController {
             content.text = tab.title
             content.secondaryText = tab == TabItem.required ? "Always shown" : tab.subtitle
             content.secondaryTextProperties.color = DesignSystem.Color.secondaryLabel
-            content.image = DesignSystem.icon(tab.symbol, pointSize: 18)
+            content.image = DesignSystem.rowIcon(tab.symbol)
             content.imageProperties.tintColor = DesignSystem.Color.accent
             cell.contentConfiguration = content
+            var background = UIBackgroundConfiguration.listCell()
+            background.backgroundColor = DesignSystem.Color.elevatedBackground
+            cell.backgroundConfiguration = background
             let isActive = self?.dataSource.sectionIdentifier(for: indexPath.section) == .active
             if isActive {
                 cell.accessories = tab == TabItem.required
@@ -88,7 +92,7 @@ final class EditTabsViewController: UIViewController {
             var content = header.defaultContentConfiguration()
             let section = self?.dataSource.sectionIdentifier(for: indexPath.section)
             content.text = section == .active
-                ? "Shown · \(self?.active.count ?? 0)/\(TabItem.maxCount)"
+                ? Self.shownTitle(self?.active.count ?? 0)
                 : "More tabs"
             header.contentConfiguration = content
         }
@@ -103,6 +107,10 @@ final class EditTabsViewController: UIViewController {
             self.active = transaction.finalSnapshot.itemIdentifiers(inSection: .active)
             self.persist()
         }
+    }
+
+    private static func shownTitle(_ count: Int) -> String {
+        "In the tab bar, \(count) of \(TabItem.maxCount)"
     }
 
     /// Stands where the other rows' remove control is, so the row that can't be
@@ -148,7 +156,7 @@ final class EditTabsViewController: UIViewController {
             else { continue }
             var content = header.defaultContentConfiguration()
             content.text = dataSource.sectionIdentifier(for: indexPath.section) == .active
-                ? "Shown · \(active.count)/\(TabItem.maxCount)"
+                ? Self.shownTitle(active.count)
                 : "More tabs"
             header.contentConfiguration = content
         }
@@ -156,7 +164,7 @@ final class EditTabsViewController: UIViewController {
 
     private func flashLimit(_ message: String) {
         UIAccessibility.post(notification: .announcement, argument: message)
-        showToast(message)
+        showToast(message, symbol: "square.stack")
     }
 
     private func remove(_ tab: TabItem) {

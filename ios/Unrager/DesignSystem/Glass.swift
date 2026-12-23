@@ -18,6 +18,12 @@ extension UIVisualEffectView {
         view.effect = effect
         return view
     }
+
+    /// Glass for a notice that lands over a post's words: enough of the page's
+    /// own colour in it that the text underneath doesn't read through.
+    static func noticeGlass() -> UIVisualEffectView {
+        glass(tint: DesignSystem.Color.background.withAlphaComponent(0.72))
+    }
 }
 
 extension UIView {

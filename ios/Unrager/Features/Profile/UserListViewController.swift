@@ -24,7 +24,7 @@ final class UserListViewController: PagedUserListViewController {
 
         var emptyText: String {
             switch self {
-            case .followers: return "No followers to show — X only shares part of this list."
+            case .followers: return "X only shares part of this list, and none of it for this account."
             case .following: return "This account doesn't follow anyone X will show."
             }
         }
@@ -39,6 +39,7 @@ final class UserListViewController: PagedUserListViewController {
         self.mode = mode
         super.init(nibName: nil, bundle: nil)
         title = mode.title
+        navigationItem.subtitle = "@\(user.handle)"
     }
 
     /// Opens by id/handle only (debug router); the server resolves either.
@@ -53,7 +54,7 @@ final class UserListViewController: PagedUserListViewController {
     required init?(coder: NSCoder) { fatalError() }
 
     override var emptyCopy: EmptyCopy {
-        EmptyCopy(symbol: mode.emptySymbol, title: "Nothing here", subtitle: mode.emptyText)
+        EmptyCopy(symbol: mode.emptySymbol, title: mode == .followers ? "No followers to show" : "Not following anyone", subtitle: mode.emptyText)
     }
 
     override func fetchPage(cursor: String?) async throws -> Page {

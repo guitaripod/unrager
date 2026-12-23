@@ -30,13 +30,13 @@ final class SettingsViewController: UIViewController {
         var footer: String? {
             switch self {
             case .server:
-                return "The unrager server (`unrager serve`) does the X work: a machine you keep running, reached by its LAN or Tailscale address."
+                return "The unrager server (`unrager serve`) runs on a computer you leave on and does the talking to X. Use its LAN or Tailscale address."
             case .reading:
-                return "The rage filter runs each post on Home through the server's model; matches are removed from the feed. Post stats opens engagement figures under a post."
+                return "The rage filter has the server's model read every post on Home and takes out the ones that match your rules. Post stats opens the figures under a post."
             case .writing:
-                return "On: the compose and reply buttons open the official X app with your text prefilled. Off: posts go through the server's own OAuth client."
+                return "On, writing a post or a reply hands your text to the official X app. Off, Unrager posts it itself through the server."
             case .data:
-                return "Saved timelines let a feed paint at once on launch; they are replaced by the first fetch."
+                return "Saved timelines give a feed something to show the moment the app opens, until fresh posts arrive."
             default:
                 return nil
             }
@@ -415,7 +415,7 @@ final class SettingsViewController: UIViewController {
             }
         case .notifications:
             tile("bell.badge.fill", .systemRed)
-            content.text = "Notifications"
+            content.text = "Alerts"
             content.secondaryText = NotificationSettingsViewController.summary
             cell.accessories = [.disclosureIndicator()]
         case .savedTimelines:

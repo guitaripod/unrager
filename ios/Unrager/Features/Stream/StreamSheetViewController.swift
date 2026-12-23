@@ -7,7 +7,7 @@ final class StreamSheetViewController: UIViewController {
     private let streamTitle: String
     private let makeStream: @Sendable () -> AsyncThrowingStream<TokenEvent, Error>
     private let textView = UITextView()
-    private let spinner = UIActivityIndicatorView(style: .medium)
+    private let waiting = ThinkingView()
     private var task: Task<Void, Never>?
     private var raw = ""
     private var failure: String?
@@ -42,11 +42,10 @@ final class StreamSheetViewController: UIViewController {
         }
         textView.pinEdges(toSafeAreaOf: view)
 
-        spinner.startAnimating()
-        view.addManaged(spinner)
+        view.addManaged(waiting)
         NSLayoutConstraint.activate([
-            spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            spinner.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 24),
+            waiting.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: DesignSystem.Spacing.l + 5),
+            waiting.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: DesignSystem.Spacing.l),
         ])
         start()
     }
@@ -63,7 +62,7 @@ final class StreamSheetViewController: UIViewController {
                 for try await event in stream {
                     guard let self, !Task.isCancelled else { return }
                     if !event.token.isEmpty {
-                        self.spinner.stopAnimating()
+                        self.waiting.isHidden = true
                         self.raw.append(event.token)
                         self.follower.scheduleRender()
                     }
@@ -79,10 +78,11 @@ final class StreamSheetViewController: UIViewController {
     }
 
     private func finish() {
-        spinner.stopAnimating()
+        waiting.isHidden = true
         finished = true
         follower.renderNow()
         guard !raw.isEmpty else { return }
+        navigationItem.leftBarButtonItem = answerCopyButton { [weak self] in self?.raw }
         UIAccessibility.post(notification: .announcement, argument: "Answer ready")
     }
 
@@ -95,7 +95,7 @@ final class StreamSheetViewController: UIViewController {
             shown.append(NSAttributedString(string: failure, attributes: [
                 .font: DesignSystem.Typography.body(), .foregroundColor: UIColor.systemRed]))
         } else if finished, raw.isEmpty {
-            shown.append(NSAttributedString(string: "(no response)", attributes: [
+            shown.append(NSAttributedString(string: "The model had nothing to say. Close this and ask again.", attributes: [
                 .font: DesignSystem.Typography.body(), .foregroundColor: DesignSystem.Color.secondaryLabel]))
         }
         return shown
@@ -105,7 +105,7 @@ final class StreamSheetViewController: UIViewController {
     /// under it, with a Retry in the bar that starts the request over.
     private func showFailure(_ error: any Error) {
         AppLogger.shared.warn("\(title ?? "stream") failed: \(error)", category: .ui)
-        spinner.stopAnimating()
+        waiting.isHidden = true
         failure = error.localizedDescription
         follower.renderNow()
         navigationItem.leftBarButtonItem = UIBarButtonItem(
@@ -120,7 +120,7 @@ final class StreamSheetViewController: UIViewController {
         failure = nil
         finished = false
         follower.renderNow()
-        spinner.startAnimating()
+        waiting.isHidden = false
         start()
     }
 
@@ -156,15 +156,61 @@ final class StreamSheetViewController: UIViewController {
     deinit { task?.cancel() }
 }
 
+/// Stands where the answer will start while the model has yet to say a word.
+final class ThinkingView: UIView {
+    private let spinner = UIActivityIndicatorView(style: .medium)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        let label = UILabel()
+        label.text = "Thinking…"
+        label.font = DesignSystem.Typography.body()
+        label.textColor = DesignSystem.Color.secondaryLabel
+        spinner.startAnimating()
+        let row = UIStackView(arrangedSubviews: [spinner, label])
+        row.spacing = DesignSystem.Spacing.s
+        row.alignment = .center
+        addManaged(row)
+        row.pinEdges(to: self)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isHidden: Bool {
+        didSet { isHidden ? spinner.stopAnimating() : spinner.startAnimating() }
+    }
+}
+
+extension UISheetPresentationController {
+    /// Sets the sheet up for reading an answer over the post it is about: half
+    /// the screen or all of it, on a solid page. At half height iOS would make
+    /// the sheet glass, and a photo underneath shows through the words.
+    func holdAnswer() {
+        detents = [.medium(), .large()]
+        prefersGrabberVisible = true
+        if #available(iOS 26.1, *) { backgroundEffect = UIColorEffect(color: DesignSystem.Color.surface) }
+    }
+}
+
 extension UIViewController {
+    /// A bar button that copies a finished answer, without its markdown marks.
+    func answerCopyButton(_ answer: @escaping () -> String?) -> UIBarButtonItem {
+        let item = UIBarButtonItem(image: DesignSystem.icon("doc.on.doc"), primaryAction: UIAction { [weak self] _ in
+            guard let answer = answer() else { return }
+            UIPasteboard.general.string = StreamSheetViewController.renderMarkdown(answer).string
+            Haptics.success()
+            self?.showToast("Copied", symbol: "doc.on.doc")
+        })
+        item.accessibilityLabel = "Copy the answer"
+        return item
+    }
+
     /// Presents a streaming sheet wrapped in its own navigation controller.
     func presentStream(title: String, stream: @escaping @Sendable () -> AsyncThrowingStream<TokenEvent, Error>) {
         let sheet = StreamSheetViewController(title: title, stream: stream)
         let nav = UINavigationController(rootViewController: sheet)
-        if let presentation = nav.sheetPresentationController {
-            presentation.detents = [.medium(), .large()]
-            presentation.prefersGrabberVisible = true
-        }
+        nav.sheetPresentationController?.holdAnswer()
         present(nav, animated: true)
     }
 }

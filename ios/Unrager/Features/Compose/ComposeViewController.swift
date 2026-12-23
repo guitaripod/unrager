@@ -35,7 +35,7 @@ final class ComposeViewController: UIViewController {
     private var attachmentBarHeight: NSLayoutConstraint!
     private let textView = UITextView()
     private let placeholder = UILabel()
-    private let counter = UILabel()
+    private let counter = CharacterRing()
     private let attachmentBar = UIStackView()
     private var attachments: [Attachment] = []
     /// Media ids already minted for an attachment, keyed by the attachment's
@@ -123,9 +123,6 @@ final class ComposeViewController: UIViewController {
         placeholder.textColor = DesignSystem.Color.tertiaryLabel
         placeholder.isAccessibilityElement = false
 
-        counter.font = DesignSystem.Typography.metric()
-        counter.textColor = DesignSystem.Color.secondaryLabel
-        counter.accessibilityLabel = "Characters remaining"
         refreshState()
 
         attachmentBar.axis = .horizontal
@@ -270,8 +267,7 @@ final class ComposeViewController: UIViewController {
     /// whether swiping the sheet away needs a confirmation.
     private func refreshState() {
         let remaining = TweetCounter.remaining(for: textView.text)
-        counter.text = "\(remaining)"
-        counter.textColor = remaining < 0 ? .systemRed : DesignSystem.Color.secondaryLabel
+        counter.show(remaining: remaining)
         placeholder.isHidden = !textView.text.isEmpty
         postButton.isEnabled = !isPosting && pendingLoads == 0 && hasContent && remaining >= 0
         syncKeyboardPost()
@@ -594,55 +590,96 @@ extension ComposeViewController: PHPickerViewControllerDelegate {
     }
 }
 
-/// The quoted tweet's preview card in the quote composer: author line + a few
-/// lines of text in the same bordered treatment as `TweetCell`'s inline quote.
+/// The post a reply answers or a quote carries, on a card beside the draft.
 private final class QuotePreviewView: UIView {
-    /// `muted` dims the card for the post a reply answers, which is context
+    /// `muted` shortens the card for the post a reply answers, which is context
     /// rather than part of what gets posted.
     init(tweet: Tweet, muted: Bool) {
         super.init(frame: .zero)
-        layer.cornerRadius = DesignSystem.Radius.control
+        backgroundColor = DesignSystem.Color.surface
+        layer.cornerRadius = DesignSystem.Radius.card
         layer.cornerCurve = .continuous
-        layer.borderWidth = 1
-        layer.borderColor = DesignSystem.Color.separator.cgColor
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: QuotePreviewView, _) in
-            view.layer.borderColor = DesignSystem.Color.separator.cgColor
-        }
-
-        let author = UILabel()
-        author.numberOfLines = 1
-        let attributed = NSMutableAttributedString(string: tweet.author.name, attributes: [
-            .font: DesignSystem.Typography.handle(),
-            .foregroundColor: DesignSystem.Color.label,
-        ])
-        attributed.append(NSAttributedString(string: " @\(tweet.author.handle)", attributes: [
-            .font: DesignSystem.Typography.handle(),
-            .foregroundColor: DesignSystem.handleColor(tweet.author.handle),
-        ]))
-        author.attributedText = attributed
-
-        let text = ReplyContext.body(of: tweet)
-        let body = UILabel()
-        body.font = DesignSystem.Typography.metric()
-        body.textColor = muted ? DesignSystem.Color.secondaryLabel : DesignSystem.Color.label
-        body.numberOfLines = muted ? 3 : 4
-        body.text = text
-        body.isHidden = text.isEmpty
-        if muted { author.alpha = 0.7 }
-
-        let stack = UIStackView(arrangedSubviews: [author, body])
-        stack.axis = .vertical
-        stack.spacing = 6
-        addManaged(stack)
-        stack.pinEdges(to: self, insets: UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10))
-
+        let preview = PostPreviewView(bodyLines: muted ? 3 : 4, bodyFont: DesignSystem.Typography.handle)
+        preview.show(tweet)
+        addManaged(preview)
+        preview.pinEdges(to: self, insets: UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12))
         isAccessibilityElement = true
-        accessibilityLabel = "\(muted ? "Replying to" : "Quoting") \(tweet.author.name): \(text)"
+        accessibilityLabel = "\(muted ? "Replying to" : "Quoting") \(tweet.author.name): \(PostPreviewView.words(of: tweet))"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+/// How much of a post's length is used: a ring that fills as the text grows,
+/// turning orange for the last twenty characters, when it starts counting them
+/// down, and red once the text is too long.
+final class CharacterRing: UIView {
+    static let limit = 280
+    private static let side: CGFloat = 24
+    private static let countdown = 20
+
+    private let track = CAShapeLayer()
+    private let fill = CAShapeLayer()
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        for ring in [track, fill] {
+            ring.fillColor = nil
+            ring.lineWidth = 2.5
+            ring.lineCap = .round
+        }
+        let dial = UIView()
+        dial.layer.addSublayer(track)
+        dial.layer.addSublayer(fill)
+        let centre = CGPoint(x: Self.side / 2, y: Self.side / 2)
+        let circle = UIBezierPath(arcCenter: centre, radius: Self.side / 2 - 2, startAngle: -.pi / 2,
+                                  endAngle: 1.5 * .pi, clockwise: true).cgPath
+        track.path = circle
+        fill.path = circle
+        label.textAlignment = .right
+        let row = UIStackView(arrangedSubviews: [label, dial])
+        row.spacing = DesignSystem.Spacing.s
+        row.alignment = .center
+        addManaged(row)
+        row.pinEdges(to: self)
+        NSLayoutConstraint.activate([
+            dial.widthAnchor.constraint(equalToConstant: Self.side),
+            dial.heightAnchor.constraint(equalToConstant: Self.side),
+        ])
+        isAccessibilityElement = true
+        accessibilityLabel = "Characters remaining"
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: CharacterRing, _) in view.paint() }
+        show(remaining: Self.limit)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    private var remaining = CharacterRing.limit
+
+    func show(remaining: Int) {
+        self.remaining = remaining
+        accessibilityValue = "\(remaining)"
+        label.text = "\(remaining)"
+        label.font = DesignSystem.Typography.metricEmphasis()
+        label.isHidden = remaining > Self.countdown
+        paint()
+        fill.strokeEnd = Self.filled(remaining: remaining)
+    }
+
+    /// The part of the ring drawn for `remaining` characters left.
+    static func filled(remaining: Int) -> CGFloat {
+        min(1, max(0, CGFloat(limit - remaining) / CGFloat(limit)))
+    }
+
+    private func paint() {
+        let color: UIColor = remaining < 0 ? .systemRed : remaining <= Self.countdown ? .systemOrange : DesignSystem.Color.accent
+        track.strokeColor = UIColor.tertiarySystemFill.resolvedColor(with: traitCollection).cgColor
+        fill.strokeColor = color.resolvedColor(with: traitCollection).cgColor
+        label.textColor = remaining < 0 ? .systemRed : DesignSystem.Color.secondaryLabel
+    }
 }
 
 /// A removable square preview of a pending attachment, with a corner close

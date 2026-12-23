@@ -504,7 +504,7 @@ final class PostcardViewController: UIViewController {
                 do {
                     try await PostcardPhotoSaver.save(image)
                     Haptics.success()
-                    self.showToast("Saved to Photos")
+                    self.showToast("Saved to Photos", symbol: "checkmark")
                 } catch {
                     AppLogger.shared.warn("save postcard failed: \(error)", category: .media)
                     self.present(MediaSaver.alert(for: error), animated: true)
@@ -517,7 +517,7 @@ final class PostcardViewController: UIViewController {
         withRenderedImage { [weak self] image in
             UIPasteboard.general.image = image
             Haptics.success()
-            self?.showToast("Copied")
+            self?.showToast("Copied", symbol: "doc.on.doc")
         }
     }
 

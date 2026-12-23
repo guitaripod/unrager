@@ -21,7 +21,7 @@ final class NotificationToast: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func build(badge: UIImage, title: String, subtitle: String?) {
-        let glass = UIVisualEffectView.glass()
+        let glass = UIVisualEffectView.noticeGlass()
         glass.translatesAutoresizingMaskIntoConstraints = false
         glass.setFixedCorners(DesignSystem.Radius.card)
         glass.clipsToBounds = true
@@ -82,12 +82,14 @@ final class NotificationToast: UIView {
         }]
     }
 
-    /// Drops the toast in from above the safe area, springs it to rest, and arms
-    /// the auto-dismiss. Replaces any toast already on screen in `host`.
-    func present(in host: UIView) {
+    /// Drops the toast in from above the safe area, springs it to rest `depth`
+    /// under the status bar, clear of the bar's own glass buttons, and arms the
+    /// auto-dismiss. Replaces any toast already on screen in `host`.
+    func present(in host: UIView, below depth: CGFloat = 0) {
         translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(self)
-        let top = topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: DesignSystem.Spacing.s)
+        let top = topAnchor.constraint(
+            equalTo: host.safeAreaLayoutGuide.topAnchor, constant: depth + DesignSystem.Spacing.s)
         topConstraint = top
         let fillWidth = widthAnchor.constraint(
             equalTo: host.safeAreaLayoutGuide.widthAnchor, constant: -2 * DesignSystem.Spacing.m)

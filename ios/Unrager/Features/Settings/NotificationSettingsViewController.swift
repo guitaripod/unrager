@@ -18,7 +18,7 @@ final class NotificationSettingsViewController: UIViewController {
             case .kinds: return "Alert me about"
             case .banners: return "Banners"
             case .system: return "System"
-            case .diagnostics: return "Diagnostics"
+            case .diagnostics: return "Troubleshooting"
             }
         }
     }
@@ -27,12 +27,20 @@ final class NotificationSettingsViewController: UIViewController {
         case kind(NotificationKind)
         case banners, sound, quietHours, quietWindow, quietStart, quietEnd
         case system
-        case lastCheck, backgroundCheck, permission, seenSync, seenMarker, testBanner
+        case delivery, lastCheck, backgroundCheck, permission, seenSync, seenMarker, testBanner
     }
 
-    private static let diagnosticRows: [Item] = [
+    private static let checks: [Item] = [
         .lastCheck, .backgroundCheck, .permission, .seenSync, .seenMarker, .testBanner,
     ]
+
+    /// Whether the checks behind the Delivery row are open. Closed to begin
+    /// with: they only matter to someone whose banners don't arrive.
+    private var showsChecks = false
+
+    private var diagnosticRows: [Item] {
+        showsChecks ? [.delivery] + Self.checks : [.delivery]
+    }
 
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
@@ -86,13 +94,11 @@ final class NotificationSettingsViewController: UIViewController {
         if bannersOn && quietHoursOn && quietStart == quietEnd {
             lines.append("Start and end are the same, so quiet hours never apply.")
         }
-        lines.append("While Unrager is open, new activity shows as a toast. In the background iOS checks now and "
-            + "then (often every 15 minutes or more) and posts a banner; nothing arrives once the app is closed. "
-            + "During quiet hours banners land silently in Notification Center.")
+        lines.append("While Unrager is open, new activity drops in from the top of the screen. When it isn't, iOS "
+            + "lets it check every 15 minutes or so, and banners come then.")
         if bannersOn {
-            lines.append("A banner carries the face or the picture of what it is about, and stacks with the rest "
-                + "of that post's activity. Its buttons work from the banner itself: reply to someone's post, like "
-                + "it, or follow back, without opening Unrager.")
+            lines.append("In quiet hours they arrive without a sound. Reply, like or follow back from the banner "
+                + "itself by holding it.")
         }
         return lines.joined(separator: "\n\n")
     }
@@ -100,7 +106,7 @@ final class NotificationSettingsViewController: UIViewController {
     private func footer(for section: Section) -> String? {
         switch section {
         case .kinds:
-            return "These gate both in-app toasts and system banners. The Notifications tab's badge always counts unread activity."
+            return "What you turn off here still shows in the Notifications tab and counts on its badge."
         case .banners:
             return Self.bannersFooter(
                 deniedBySystem: Self.deniedBySystem, bannersOn: NotificationPrefs.bannersEnabled,
@@ -109,9 +115,9 @@ final class NotificationSettingsViewController: UIViewController {
         case .system:
             return nil
         case .diagnostics:
-            return "Unrager has no push server: banners come from checks it runs itself, every 15 seconds while it's "
-                + "open and in the background only when iOS schedules one. A test banner arrives five seconds after "
-                + "the tap, so there is time to leave the app."
+            guard showsChecks else { return nil }
+            return "Unrager checks every 15 seconds while it's open, and otherwise when iOS lets it. A test banner "
+                + "comes five seconds after the tap, so there is time to leave the app."
         }
     }
 
@@ -195,7 +201,7 @@ final class NotificationSettingsViewController: UIViewController {
         snapshot.appendItems(NotificationKind.allCases.map(Item.kind), toSection: .kinds)
         snapshot.appendItems(bannerRows, toSection: .banners)
         snapshot.appendItems([.system], toSection: .system)
-        snapshot.appendItems(Self.diagnosticRows, toSection: .diagnostics)
+        snapshot.appendItems(diagnosticRows, toSection: .diagnostics)
         dataSource.apply(snapshot, animatingDifferences: false)
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
@@ -218,7 +224,7 @@ final class NotificationSettingsViewController: UIViewController {
         Task { [weak self] in
             await Self.refreshSystemPermission()
             self?.refreshBannerRows(animated: false)
-            self?.reconfigure([.system] + Self.diagnosticRows)
+            self?.reconfigure([.system, .delivery] + Self.checks)
         }
     }
 
@@ -278,6 +284,12 @@ final class NotificationSettingsViewController: UIViewController {
         cell.accessories = []
         let bannersOn = Self.bannersEffectivelyOn
 
+        func tile(_ symbol: String, _ color: UIColor) {
+            content.image = IconTile.image(symbol: symbol, color: color)
+            content.imageProperties.reservedLayoutSize = CGSize(width: 30, height: 30)
+            content.imageToTextPadding = 14
+        }
+
         func toggle(_ title: String, isOn: Bool, enabled: Bool = true, change: @escaping (Bool) -> Void) {
             content.text = title
             content.textProperties.color = enabled ? DesignSystem.Color.label : DesignSystem.Color.tertiaryLabel
@@ -304,20 +316,25 @@ final class NotificationSettingsViewController: UIViewController {
 
         switch item {
         case let .kind(kind):
+            let style = NotificationType(raw: kind.rawValue).style
+            tile(style.symbol, style.color)
             toggle(kind.title, isOn: NotificationPrefs.bannerEnabled(for: kind)) { NotificationPrefs.setBannerEnabled($0, for: kind) }
         case .banners:
+            tile("app.badge.fill", .systemRed)
             toggle("Banners", isOn: bannersOn) { [weak self] isOn in self?.setBanners(isOn) }
         case .sound:
+            tile("speaker.wave.2.fill", .systemPink)
             toggle("Banner sound", isOn: NotificationPrefs.bannerSoundEnabled, enabled: bannersOn) {
                 NotificationPrefs.bannerSoundEnabled = $0
             }
         case .quietHours:
+            tile("moon.fill", .systemIndigo)
             toggle("Quiet hours", isOn: NotificationPrefs.quietHoursEnabled, enabled: bannersOn) { [weak self] isOn in
                 NotificationPrefs.quietHoursEnabled = isOn
                 self?.refreshBannerRows()
             }
         case .quietWindow:
-            content.text = "From … until"
+            content.text = "Between"
             let pickers = UIStackView(arrangedSubviews: [
                 Self.picker(minute: NotificationPrefs.quietHoursStartMinute, label: "Quiet hours start") {
                     [weak self] in
@@ -345,6 +362,17 @@ final class NotificationSettingsViewController: UIViewController {
                 NotificationPrefs.quietHoursEndMinute = $0
             }
             return
+        case .delivery:
+            let failed = NotificationCenterService.shared.diagnostics.lastPollError != nil
+            tile("stethoscope", .systemGray)
+            content.text = "Delivery"
+            content.secondaryText = failed ? "Last check failed" : diagnosticValue(.lastCheck)
+            content.secondaryTextProperties.color = failed ? .systemRed : DesignSystem.Color.secondaryLabel
+            let chevron = UIImageView(image: DesignSystem.icon(
+                showsChecks ? "chevron.up" : "chevron.down", pointSize: 13, weight: .semibold))
+            chevron.tintColor = DesignSystem.Color.tertiaryLabel
+            cell.accessories = [.customView(configuration: .init(
+                customView: chevron, placement: .trailing(), maintainsFixedSize: true))]
         case .lastCheck, .backgroundCheck, .permission, .seenSync, .seenMarker:
             content.text = diagnosticTitle(item)
             content.secondaryText = diagnosticValue(item)
@@ -355,10 +383,9 @@ final class NotificationSettingsViewController: UIViewController {
             content.textProperties.color = DesignSystem.Color.accent
         case .system:
             let blocked = Self.deniedBySystem
-            content.text = blocked ? "Turn on notifications in iOS Settings" : "System notification settings"
+            tile(blocked ? "bell.slash.fill" : "gear", blocked ? .systemRed : .systemGray)
+            content.text = blocked ? "Turn on notifications in iOS Settings" : "iOS notification settings"
             content.textProperties.color = blocked ? DesignSystem.Color.accent : DesignSystem.Color.label
-            content.image = DesignSystem.icon(blocked ? "bell.slash.fill" : "gear", pointSize: 16)
-            content.imageProperties.tintColor = DesignSystem.Color.accent
             cell.accessories = [.disclosureIndicator()]
         }
         cell.contentConfiguration = content
@@ -393,13 +420,28 @@ final class NotificationSettingsViewController: UIViewController {
         }
     }
 
+    private func toggleChecks() {
+        showsChecks.toggle()
+        Haptics.selection()
+        var snapshot = dataSource.snapshot()
+        if showsChecks {
+            snapshot.appendItems(Self.checks, toSection: .diagnostics)
+        } else {
+            snapshot.deleteItems(Self.checks)
+        }
+        snapshot.reconfigureItems([.delivery])
+        dataSource.apply(snapshot, animatingDifferences: !UIAccessibility.isReduceMotionEnabled) { [weak self] in
+            self?.collectionView.collectionViewLayout.invalidateLayout()
+        }
+    }
+
     private func sendTestBanner() {
         Task { [weak self] in
             let sent = await NotificationCenterService.shared.sendTestBanner()
             guard let self else { return }
             if sent {
                 Haptics.success()
-                self.showToast("A test banner arrives in 5 seconds")
+                self.showToast("A test banner arrives in 5 seconds", symbol: "bell.badge")
             } else {
                 self.present(self.permissionDeniedAlert(), animated: true)
             }
@@ -475,7 +517,7 @@ final class NotificationSettingsViewController: UIViewController {
 extension NotificationSettingsViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         let item = dataSource.itemIdentifier(for: indexPath)
-        return item == .system || item == .testBanner
+        return item == .system || item == .testBanner || item == .delivery
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -483,6 +525,7 @@ extension NotificationSettingsViewController: UICollectionViewDelegate {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .system?: Self.openSystemSettings()
         case .testBanner?: sendTestBanner()
+        case .delivery?: toggleChecks()
         default: break
         }
     }
@@ -539,10 +582,12 @@ private final class StackedControlView: UIView, UIContentView {
 #if DEBUG
 extension NotificationSettingsViewController {
     /// Screenshot-QA hook (`UNRAGER_SCREEN=notifsettings/<points>`): scrolls
-    /// the list `points` down.
+    /// the list `points` down with the delivery checks open.
     func debugScroll(by points: CGFloat) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self, let list = self.view.subviews.compactMap({ $0 as? UICollectionView }).first else { return }
+            self.toggleChecks()
+            list.layoutIfNeeded()
             list.setContentOffset(CGPoint(x: 0, y: points - list.adjustedContentInset.top), animated: false)
         }
     }

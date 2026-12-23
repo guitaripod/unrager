@@ -392,7 +392,8 @@ final class TweetCell: UICollectionViewCell {
         seen: Bool = false, impliedReplyHandles: Set<String>? = nil,
         focal: Bool = false, indentLevel: Int = 0,
         bodyLineLimit: Int = 0, stats: PostStatsContent? = nil,
-        viewerHandle: String? = nil, pinned: Bool = false, showsStanding: Bool = true
+        viewerHandle: String? = nil, pinned: Bool = false, showsStanding: Bool = true,
+        impliedQuoteID: String? = nil
     ) {
         let sameTweet = boundTweet?.restID == tweet.restID
         measuredHeight = nil
@@ -437,7 +438,7 @@ final class TweetCell: UICollectionViewCell {
         }
 
         PerfProbe.time("cfg.quote") {
-            configureQuoted(of: tweet, imagesEnabled: imagesEnabled,
+            configureQuoted(of: tweet, impliedID: impliedQuoteID, imagesEnabled: imagesEnabled,
                             contentWidth: contentWidth - 2 * Self.sideMargin - QuotedPostView.nestingInset)
         }
         PerfProbe.time("cfg.actions") { configureActions(tweet) }
@@ -448,7 +449,8 @@ final class TweetCell: UICollectionViewCell {
         heightKey = stats != nil ? nil : TweetRowHeightKey(
             tweet: tweet, body: body.string, caption: replyCaption.isHidden ? nil : replyCaption.attributedText?.string,
             repost: repostText, bodyLines: bodyView.numberOfLines, indent: indentLevel, contentWidth: contentWidth,
-            imagesEnabled: imagesEnabled, card: showsCardSurface, awaitedEmoji: pendingEmoji.count,
+            imagesEnabled: imagesEnabled, card: showsCardSurface, quoteLeftOut: quotedWrap.isHidden,
+            awaitedEmoji: pendingEmoji.count,
             category: traitCollection.preferredContentSizeCategory)
         isAccessibilityElement = true
     }
@@ -724,9 +726,11 @@ final class TweetCell: UICollectionViewCell {
     }
 
     /// Shows the post `tweet` quotes under it, or, when the server named one
-    /// it couldn't send, a line that opens it.
-    private func configureQuoted(of tweet: Tweet, imagesEnabled: Bool, contentWidth: CGFloat) {
-        guard tweet.quotedTweet != nil || tweet.quotedTweetID != nil else {
+    /// it couldn't send, a line that opens it. A screen listing the quotes of one
+    /// post already shows that post, so `impliedID` is left out of every row.
+    private func configureQuoted(of tweet: Tweet, impliedID: String?, imagesEnabled: Bool, contentWidth: CGFloat) {
+        let quotedID = tweet.quotedTweet?.restID ?? tweet.quotedTweetID
+        guard let quotedID, quotedID != impliedID else {
             quotedWrap.isHidden = true
             quotedPost.prepareForReuse()
             return

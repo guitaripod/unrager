@@ -61,9 +61,9 @@ enum NotificationType: Equatable {
         case .post:
             return .init(color: DesignSystem.Color.accent, symbol: "bell.badge.fill", verb: "posted")
         case .recommendation:
-            return .init(color: DesignSystem.Color.accent, symbol: "sparkles", verb: "— suggested for you")
+            return .init(color: DesignSystem.Color.accent, symbol: "sparkles", verb: "suggested for you")
         case .trending:
-            return .init(color: DesignSystem.Color.spark, symbol: "chart.line.uptrend.xyaxis", verb: "— trending")
+            return .init(color: DesignSystem.Color.spark, symbol: "chart.line.uptrend.xyaxis", verb: "is trending")
         case .other(let raw):
             return .init(color: DesignSystem.Color.accent, symbol: "bell.fill", verb: raw)
         }
@@ -228,7 +228,7 @@ enum NotificationPresentation {
     }
 
     private static func joined(names: [String], remaining: Int, decorate: (String) -> String) -> String {
-        let others = remaining > 0 ? "\(remaining) other\(remaining == 1 ? "" : "s")" : nil
+        let others = remaining > 0 ? "\(Format.count(remaining)) other\(remaining == 1 ? "" : "s")" : nil
         switch (names.count, others) {
         case (1, nil): return decorate(names[0])
         case (1, let others?): return decorate(names[0]) + " and " + decorate(others)

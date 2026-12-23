@@ -76,7 +76,7 @@ enum TabItem: String, CaseIterable, Sendable {
     /// The Edit Tabs subtitle; only Home needs one (to explain that the single
     /// entry carries both feed modes).
     var subtitle: String? {
-        self == .home ? "Toggles For You / Following" : nil
+        self == .home ? "For You and Following" : nil
     }
 
     /// List-style tabs read better with large titles; Notifications matches

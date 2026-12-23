@@ -449,20 +449,19 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
 
     private func showFailure(_ error: any Error) {
         body.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let message = UILabel()
-        message.numberOfLines = 0
-        message.textAlignment = .center
-        message.font = typography.meta
-        message.textColor = palette.secondary
-        message.text = "Couldn't open this article.\n\(error.localizedDescription)"
-        var retry = UIButton.Configuration.glass()
-        retry.title = "Try again"
-        retry.cornerStyle = .capsule
-        let retryButton = UIButton(configuration: retry)
-        retryButton.addAction(UIAction { [weak self] _ in
+        let known = article != nil || (tweet?.media.contains { if case .article = $0.kind { true } else { false } } ?? false)
+        header.isHidden = !known
+        if !known { cover.superview?.isHidden = true }
+        let notice = EmptyStateView()
+        notice.show(symbol: "exclamationmark.triangle", title: "Couldn't open this article",
+                    subtitle: error.localizedDescription, showRetry: true)
+        notice.heightAnchor.constraint(greaterThanOrEqualToConstant: 250).isActive = true
+        notice.onRetry = { [weak self] in
+            self?.header.isHidden = false
+            self?.cover.superview?.isHidden = false
             self?.showLoading()
             self?.load()
-        }, for: .touchUpInside)
+        }
         var open = UIButton.Configuration.plain()
         open.title = "Open in X"
         let openButton = UIButton(configuration: open)
@@ -471,10 +470,9 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
             let url = self.tweet.map(Self.articleURL(for:)) ?? URL(string: "https://x.com/i/status/\(self.tweetID)")
             if let url { UIApplication.shared.open(url) }
         }, for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [message, retryButton, openButton])
+        let stack = UIStackView(arrangedSubviews: [notice, openButton])
         stack.axis = .vertical
-        stack.spacing = 14
-        stack.alignment = .center
+        stack.spacing = DesignSystem.Spacing.xs
         body.addArrangedSubview(stack)
     }
 

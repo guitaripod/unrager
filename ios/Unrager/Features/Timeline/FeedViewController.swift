@@ -92,6 +92,15 @@ class FeedViewController: UIViewController, TweetActionHandling {
     /// A profile's own posts are all one author, whose header already says it.
     var showsAuthorStanding: Bool { headerView == nil }
 
+    /// Draws every row again after something they all follow has changed.
+    func redrawRows() {
+        guard dataSource != nil else { return }
+        dataSource.reconfigureVisibleItems(of: collectionView)
+    }
+
+    /// The post every row here quotes, when the screen already shows it.
+    var impliedQuoteID: String? { nil }
+
     /// Keeps an empty feed blank (no spinner, empty or error state) for a
     /// screen whose header already says why there are no posts.
     var hidesEmptyState = false {
@@ -163,7 +172,8 @@ class FeedViewController: UIViewController, TweetActionHandling {
                 changed: { [weak self] in self?.reconfigure(id, animated: true) }),
             viewerHandle: AppEnvironment.shared.currentHandle,
             pinned: viewModel.pinnedID == id,
-            showsStanding: showsAuthorStanding)
+            showsStanding: showsAuthorStanding,
+            impliedQuoteID: impliedQuoteID)
     }
 
     /// Tweet ids the user expanded past the feed's body line cap; those rows
@@ -583,7 +593,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
         compose.onPosted = { [weak self] posted in
             guard let self else { return }
             if posted.likedReplyTarget { self.viewModel.applyLike(id: tweet.restID, favorited: true) }
-            self.showToast("Reply posted")
+            self.showToast("Reply posted", symbol: "checkmark")
         }
         present(UINavigationController.sheet(rootViewController: compose), animated: true)
     }
@@ -1300,7 +1310,10 @@ class FeedViewController: UIViewController, TweetActionHandling {
         freshnessLabel.text = text
         let wasShowing = !freshnessPill.isHidden && freshnessPill.alpha > 0.5
         freshnessPill.isHidden = false
-        placeFreshnessPill()
+        guard placeFreshnessPill() else {
+            freshnessPill.isHidden = true
+            return
+        }
         freshnessPill.layer.cornerRadius = freshnessPill.bounds.height / 2
         if !wasShowing {
             freshnessPill.alpha = 0
@@ -1321,21 +1334,30 @@ class FeedViewController: UIViewController, TweetActionHandling {
     }
 
     /// Centres the pill in the gap between the navigation bar's controls when
-    /// the bar has no title of its own and the gap is wide enough;
-    /// otherwise (a titled screen, a large text size, the longer
-    /// failure note) it hangs just under the bar, over the top of the list.
-    private func placeFreshnessPill() {
+    /// the bar has no title of its own and the gap is wide enough, in fewer
+    /// words when that is what fits. A titled screen and the longer failure
+    /// note hang it just under the bar, over the top of the list; how fresh the
+    /// feed is isn't worth covering a post for, so without room it says nothing
+    /// and the answer is false.
+    private func placeFreshnessPill() -> Bool {
         freshnessUnderBar.isActive = false
         freshnessInBar.isActive = true
         let gap = navigationBarGap()
         freshnessCentre.constant = (gap.lowerBound + gap.upperBound) / 2 - view.bounds.midX
         view.layoutIfNeeded()
         let titled = !(navigationItem.title ?? "").isEmpty || navigationItem.titleView != nil
-        guard titled || freshnessPill.bounds.width > gap.upperBound - gap.lowerBound else { return }
+        let room = gap.upperBound - gap.lowerBound
+        if !titled, freshnessPill.bounds.width > room, !staleNoticeShowing {
+            freshnessLabel.text = freshnessLabel.text?.replacingOccurrences(of: "updated ", with: "")
+            view.layoutIfNeeded()
+            return freshnessPill.bounds.width <= room
+        }
+        guard titled || freshnessPill.bounds.width > room else { return true }
         freshnessCentre.constant = 0
         freshnessInBar.isActive = false
         freshnessUnderBar.isActive = true
         view.layoutIfNeeded()
+        return true
     }
 
     /// The free stretch of the navigation bar between the controls on its left
@@ -1473,11 +1495,24 @@ class FeedViewController: UIViewController, TweetActionHandling {
     func updateUnreadCount() {
         guard viewModel.supportsSeenTracking else { return }
         let count = viewModel.unreadCount
+        let appears = unreadButton.isHidden && count > 0
         unreadButton.isHidden = count == 0
+        if appears { makeRoomInBar() }
         guard count > 0 else { return }
         unreadButtonView.configuration?.title = count > 99 ? "99+" : "\(count)"
         unreadButtonView.accessibilityLabel = "\(count) unread, jump to next unread"
         unreadButtonView.accessibilityHint = "Scrolls to the next unread post. Long-press for more."
+    }
+
+    /// Places the freshness pill again once a button that just joined the bar
+    /// has been laid out, or lets it go when the bar has no room left for it.
+    private func makeRoomInBar() {
+        guard !freshnessPill.isHidden else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.freshnessPill.isHidden else { return }
+            self.navigationController?.navigationBar.layoutIfNeeded()
+            if !self.placeFreshnessPill() { self.freshnessPill.isHidden = true }
+        }
     }
 
     /// Shows the "jump to next unread" button only on seen-tracking feeds

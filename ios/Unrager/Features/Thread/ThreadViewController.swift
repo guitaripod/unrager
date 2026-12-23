@@ -940,7 +940,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         guard let id = postedReplyID else { return }
         postedReplyID = nil
         guard let indexPath = dataSource.indexPath(for: id) else {
-            showToast("Reply posted")
+            showToast("Reply posted", symbol: "checkmark")
             return
         }
         collectionView.scrollToItem(at: indexPath, at: .centeredVertically, animated: true)
@@ -1057,11 +1057,8 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     private func presentAsk(about tweet: Tweet, prompt: String) {
         let sheet = AskConversationViewController(context: askContext(for: tweet), initialPrompt: prompt)
         let nav = UINavigationController(rootViewController: sheet)
-        if let presentation = nav.sheetPresentationController {
-            presentation.detents = [.medium(), .large()]
-            presentation.selectedDetentIdentifier = .large
-            presentation.prefersGrabberVisible = true
-        }
+        nav.sheetPresentationController?.holdAnswer()
+        nav.sheetPresentationController?.selectedDetentIdentifier = .large
         present(nav, animated: true)
     }
 

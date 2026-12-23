@@ -397,7 +397,7 @@ final class ProfileViewController: FeedViewController {
         guard let url = profileURL else { return }
         UIPasteboard.general.url = url
         Haptics.success()
-        showToast("Link copied")
+        showToast("Link copied", symbol: "link")
     }
 
     /// Mutes or unmutes at once; blocking asks first, since it also ends any

@@ -2,14 +2,14 @@ import UIKit
 import UnragerKit
 
 /// Live search over the feed infrastructure. Typing a query swaps the feed's
-/// source to `.search`; the product (Top/Latest/People/…) is switchable.
-/// Until a query runs, the empty state shows the persisted recent searches —
-/// tappable to re-run, clearable in one tap.
+/// source to `.search`; the chips over the results switch what kind they are
+/// (Top, Latest, People, Photos, Videos). Until a query runs, the screen shows
+/// what the typed text can lead to and the persisted recent searches.
 final class SearchViewController: FeedViewController {
     private let searchController = UISearchController(searchResultsController: nil)
     private var product: SourceProduct = .top
-    private let recentsTable = UITableView(frame: .zero, style: .insetGrouped)
-    private var recents: [String] = []
+    private let suggestions = SearchSuggestionsView()
+    private let chipBar = LensBarView()
 
     init() {
         super.init(viewModel: TimelineViewModel(source: .search(query: "", product: .top)))
@@ -26,16 +26,17 @@ final class SearchViewController: FeedViewController {
         searchController.searchBar.delegate = self
         searchController.obscuresBackgroundDuringPresentation = false
         searchController.searchBar.placeholder = "Search X"
+        searchController.searchBar.autocapitalizationType = .none
         if traitCollection.userInterfaceIdiom == .pad {
             navigationItem.preferredSearchBarPlacement = .stacked
         }
-        navigationItem.rightBarButtonItem = productButton()
-        configureRecents()
+        configureSuggestions()
+        configureChips()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        refreshRecents()
+        refreshSuggestions()
     }
 
     /// Puts the cursor in the search field (⌘F). Waits a run-loop turn so a
@@ -53,33 +54,22 @@ final class SearchViewController: FeedViewController {
     /// their own screen laid over the feed.
     private var peopleController: PeopleResultsViewController?
 
-    /// A bar button titled with the active result type, so which one is in
-    /// force is always visible, opening the menu that changes it.
-    private func productButton() -> UIBarButtonItem {
-        let item = UIBarButtonItem(title: product.apiValue, menu: productMenu())
-        item.accessibilityLabel = "Results: \(product.apiValue)"
-        return item
-    }
-
-    private func productMenu() -> UIMenu {
-        UIMenu(title: "Results", options: .singleSelection, children: SourceProduct.allCases.map { item in
-            UIAction(title: item.apiValue, state: item == product ? .on : .off) { [weak self] _ in
-                self?.selectProduct(item)
-            }
-        })
-    }
-
-    private func selectProduct(_ item: SourceProduct) {
-        product = item
-        navigationItem.rightBarButtonItem = productButton()
-        runSearch()
+    private var typedText: String {
+        searchController.searchBar.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
     private func runSearch() {
-        let query = searchController.searchBar.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let query = typedText
         guard !query.isEmpty else { return }
         if openPastedLink(in: query) { return }
         ClientSettings.addRecentSearch(query)
+        isSuggesting = false
+        showResults(for: query)
+    }
+
+    /// Asks for the chosen kind of result for `query`.
+    private func showResults(for query: String) {
+        shownQuery = query
         if product == .people {
             viewModel.updateSource(.search(query: "", product: .top))
             showPeople(for: query)
@@ -87,7 +77,7 @@ final class SearchViewController: FeedViewController {
             hidePeople()
             viewModel.updateSource(.search(query: query, product: product))
         }
-        refreshRecents()
+        refreshSuggestions()
     }
 
     /// Opens the post or profile a pasted x.com / twitter.com address points
@@ -108,41 +98,114 @@ final class SearchViewController: FeedViewController {
         return true
     }
 
-    // MARK: - Recent searches
+    // MARK: - Result kinds
 
-    private func configureRecents() {
-        recentsTable.backgroundColor = DesignSystem.Color.background
-        recentsTable.dataSource = self
-        recentsTable.delegate = self
-        recentsTable.keyboardDismissMode = .onDrag
-        recentsTable.isHidden = true
-        view.addManaged(recentsTable)
-        recentsTable.pinEdges(to: contentGuide)
+    /// The query the results on screen are for, which the field may have moved
+    /// on from while it is being edited.
+    private var shownQuery = ""
+
+    /// Lays the chips under the search field and gives the lists below the room
+    /// they take, so rows start beneath the chips and scroll up behind them.
+    private func configureChips() {
+        chipBar.veilAbove = 160
+        chipBar.onSelect = { [weak self] id in self?.selectProduct(id) }
+        view.addManaged(chipBar)
+        NSLayoutConstraint.activate([
+            chipBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            chipBar.leadingAnchor.constraint(equalTo: contentGuide.leadingAnchor),
+            chipBar.trailingAnchor.constraint(equalTo: contentGuide.trailingAnchor),
+        ])
+        refreshChips()
     }
 
-    /// Shows the recents list only while no search has run and there is
-    /// something to show; otherwise the feed (or its "Search X" empty state)
-    /// stays in charge.
-    private func refreshRecents() {
-        recents = ClientSettings.recentSearches
-        let visible = viewModel.awaitingQuery && !recents.isEmpty && peopleController?.view.isHidden != false
-        recentsTable.isHidden = !visible
-        if visible { recentsTable.reloadData() }
+    private func refreshChips() {
+        let chips = isSuggesting ? [] : SourceProduct.allCases.map(\.chip)
+        chipBar.configure(chips: chips, selected: product.rawValue)
+        let room = isSuggesting ? 0 : LensBarView.height
+        if additionalSafeAreaInsets.top != room { additionalSafeAreaInsets.top = room }
     }
 
-    /// Clears the results and brings the recent searches back, after the query
-    /// is emptied or the search is cancelled.
-    private func showRecents() {
+    private func selectProduct(_ id: String) {
+        guard let choice = SourceProduct(rawValue: id), choice != product else { return }
+        product = choice
+        UIAccessibility.post(notification: .announcement, argument: "Showing \(choice.apiValue)")
+        showResults(for: shownQuery)
+    }
+
+    // MARK: - Suggestions
+
+    /// Whether the screen offers searches rather than showing the results of
+    /// one: before the first search, and again once the text is changed.
+    private var isSuggesting = true
+
+    private func configureSuggestions() {
+        suggestions.isHidden = true
+        view.addManaged(suggestions)
+        suggestions.pinEdges(to: contentGuide)
+        suggestions.onChoose = { [weak self] in self?.choose($0) }
+        suggestions.onRefine = { [weak self] text in self?.refine(text) }
+        suggestions.onForget = { [weak self] text in
+            ClientSettings.removeRecentSearch(text)
+            self?.refreshSuggestions()
+        }
+        suggestions.onClear = { [weak self] in
+            Haptics.selection()
+            ClientSettings.clearRecentSearches()
+            self?.refreshSuggestions()
+        }
+    }
+
+    /// Shows the suggestions while there is something to suggest; with nothing
+    /// typed and nothing searched for yet, the "Search X" empty state stays in
+    /// charge.
+    private func refreshSuggestions() {
+        let rows = SearchSuggestion.rows(typed: typedText, recents: ClientSettings.recentSearches)
+        suggestions.isHidden = !isSuggesting || rows.isEmpty
+        if isSuggesting { suggestions.show(rows) }
+        refreshChips()
+    }
+
+    private func choose(_ suggestion: SearchSuggestion) {
+        Haptics.selection()
+        switch suggestion {
+        case .link(let text):
+            _ = openPastedLink(in: text)
+        case .profile(let handle):
+            navigationController?.pushViewController(ProfileViewController(handle: handle), animated: true)
+        case .search(let text), .recent(let text):
+            searchController.searchBar.text = text
+            runSearch()
+            searchController.searchBar.resignFirstResponder()
+        }
+    }
+
+    /// Puts a recent search back in the field with the cursor after it, to be
+    /// added to before it runs.
+    private func refine(_ text: String) {
+        Haptics.selection()
+        searchController.isActive = true
+        searchController.searchBar.text = text
+        searchController.searchBar.becomeFirstResponder()
+        refreshSuggestions()
+    }
+
+    /// Drops the results and goes back to suggesting, after the query is
+    /// emptied or the search is cancelled.
+    private func returnToSuggestions() {
+        isSuggesting = true
+        shownQuery = ""
         hidePeople()
         viewModel.updateSource(.search(query: "", product: product == .people ? .top : product))
-        refreshRecents()
+        refreshSuggestions()
     }
+
+    // MARK: - People
 
     private func showPeople(for query: String) {
         if peopleController == nil {
             let controller = PeopleResultsViewController()
             addChild(controller)
-            view.insertSubview(controller.view, belowSubview: recentsTable)
+            view.insertSubview(controller.view, belowSubview: suggestions)
             controller.view.translatesAutoresizingMaskIntoConstraints = false
             controller.view.pinEdges(to: view)
             controller.didMove(toParent: self)
@@ -156,17 +219,24 @@ final class SearchViewController: FeedViewController {
         peopleController?.view.isHidden = true
     }
 
-    private func performRecent(_ query: String) {
-        Haptics.selection()
-        searchController.searchBar.text = query
-        searchController.isActive = false
+    #if DEBUG
+    /// Screenshot-QA hook: types `text`, and runs it as a search for `kind`
+    /// unless `kind` is `typing`.
+    func debugSearch(_ text: String, kind: String?) {
+        loadViewIfNeeded()
+        searchController.isActive = true
+        searchController.searchBar.text = text
+        guard kind != "typing" else { return refreshSuggestions() }
+        product = kind.flatMap(SourceProduct.init(rawValue:)) ?? .top
         runSearch()
     }
+    #endif
+}
 
-    private func clearRecents() {
-        Haptics.selection()
-        ClientSettings.clearRecentSearches()
-        refreshRecents()
+extension SourceProduct {
+    /// The chip that asks for this kind of result.
+    var chip: LensChip {
+        LensChip(id: rawValue, title: apiValue, count: nil, tint: DesignSystem.Color.accent)
     }
 }
 
@@ -177,50 +247,13 @@ extension SearchViewController: UISearchBarDelegate {
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        if searchText.isEmpty { showRecents() }
+        guard !searchText.isEmpty else { return returnToSuggestions() }
+        isSuggesting = typedText != shownQuery
+        refreshSuggestions()
     }
 
     func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
-        showRecents()
-    }
-}
-
-extension SearchViewController: UITableViewDataSource, UITableViewDelegate {
-    func numberOfSections(in tableView: UITableView) -> Int { 2 }
-
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        section == 0 ? recents.count : 1
-    }
-
-    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        section == 0 ? "Recent searches" : nil
-    }
-
-    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "recent")
-            ?? UITableViewCell(style: .default, reuseIdentifier: "recent")
-        var content = cell.defaultContentConfiguration()
-        if indexPath.section == 0 {
-            content.text = recents[indexPath.row]
-            content.textProperties.color = DesignSystem.Color.label
-            content.image = DesignSystem.icon("clock.arrow.circlepath", pointSize: 15)
-            content.imageProperties.tintColor = DesignSystem.Color.secondaryLabel
-        } else {
-            content.text = "Clear recent searches"
-            content.textProperties.color = .systemRed
-            content.textProperties.alignment = .center
-        }
-        cell.contentConfiguration = content
-        cell.backgroundColor = DesignSystem.Color.elevatedBackground
-        return cell
-    }
-
-    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        if indexPath.section == 0 {
-            performRecent(recents[indexPath.row])
-        } else {
-            clearRecents()
-        }
+        searchBar.text = nil
+        returnToSuggestions()
     }
 }

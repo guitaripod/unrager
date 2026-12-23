@@ -16,16 +16,25 @@ struct LensChip: Hashable {
     }
 }
 
-/// The row of lens chips pinned under the navigation bar while a list of
-/// people scrolls beneath it: glass capsules that slide sideways when Dynamic
-/// Type makes them wider than the screen, the chosen one tinted solid. With no
-/// chips it measures zero, so a list that doesn't narrow carries nothing.
+/// The row of lens chips pinned under the navigation bar while a list scrolls
+/// beneath it: glass capsules that slide sideways when Dynamic Type makes them
+/// wider than the screen, the chosen one tinted solid. With no chips it
+/// measures zero, so a list that doesn't narrow carries nothing.
 final class LensBarView: UICollectionReusableView {
     static let kind = "lens-bar"
     static let height: CGFloat = 52
 
     var onSelect: ((String) -> Void)?
 
+    /// How far a solid veil of the page reaches up from the bar, for a bar laid
+    /// under a navigation bar rather than pinned inside a list: rows that scroll
+    /// past the chips are gone before they get to the bar's own controls.
+    var veilAbove: CGFloat = 0 {
+        didSet { veilHeight.constant = veilAbove }
+    }
+
+    private let veil = UIView()
+    private var veilHeight: NSLayoutConstraint!
     private let scroll = UIScrollView()
     private let stack = UIStackView()
     private let placeholderStack = UIStackView()
@@ -46,6 +55,16 @@ final class LensBarView: UICollectionReusableView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        veil.backgroundColor = DesignSystem.Color.background
+        veil.isUserInteractionEnabled = false
+        addManaged(veil)
+        veilHeight = veil.heightAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([
+            veil.leadingAnchor.constraint(equalTo: leadingAnchor),
+            veil.trailingAnchor.constraint(equalTo: trailingAnchor),
+            veil.bottomAnchor.constraint(equalTo: topAnchor),
+            veilHeight,
+        ])
         let backdrop = FadeBackdropView()
         addManaged(backdrop)
         backdrop.pinEdges(to: self)
@@ -63,12 +82,12 @@ final class LensBarView: UICollectionReusableView {
             row.translatesAutoresizingMaskIntoConstraints = false
             scroll.addSubview(row)
             NSLayoutConstraint.activate([
-                row.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 12),
+                row.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: DesignSystem.Spacing.l),
                 row.centerYAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerYAnchor),
             ])
         }
         NSLayoutConstraint.activate([
-            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -12),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -DesignSystem.Spacing.l),
             scroll.contentLayoutGuide.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
         ])
         for width in Self.placeholderWidths {

@@ -251,6 +251,13 @@ enum DesignSystem {
         }
     }
 
+    /// A symbol for a list row, drawn to go with the row's text at every text
+    /// size.
+    @MainActor
+    static func rowIcon(_ systemName: String) -> UIImage? {
+        UIImage(systemName: systemName, withConfiguration: UIImage.SymbolConfiguration(font: Typography.body()))
+    }
+
     @MainActor
     static func icon(_ systemName: String, pointSize: CGFloat = 16, weight: UIFont.Weight = .regular) -> UIImage? {
         UIImage(systemName: systemName,

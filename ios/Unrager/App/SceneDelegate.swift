@@ -135,7 +135,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 let home = homeNav()?.viewControllers.first as? HomeViewController
                 home?.debugSwitchToFollowing()
                 if parts.count > 1, let points = Double(parts[1]) { home?.debugScroll(by: CGFloat(points)) }
-            case "search": root.selectedIndex = 1
+            case "search":
+                root.selectedIndex = 1
+                let search = (root.viewControllers?[1] as? UINavigationController)?.topViewController as? SearchViewController
+                if parts.count > 1 {
+                    search?.debugSearch(parts[1].replacingOccurrences(of: "_", with: " "),
+                                        kind: parts.count > 2 ? parts[2] : nil)
+                }
             case "toast":
                 let json = """
                 {"id":"demo","type":"reply","actors":[{"handle":"jack","name":"jack","rest_id":"1","verified":true}],

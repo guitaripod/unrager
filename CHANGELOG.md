@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **Search offers something as you type, and its kinds of result are a tap apart.** Under the field are your recent searches, each removable, and as you type the ones that match, a search for what is typed, a jump to that account, or the post behind a pasted link. Top, Latest, People, Photos and Videos sit on chips over the results instead of in a menu.
+
 - **A thread's replies sort from chips right above them, over the whole conversation.** Top, Newest and Most liked sit between the post and its replies and stay under the bar while they scroll, so the order in use is always in sight and one tap changes it. The old menu behind an arrows icon only shuffled the replies already loaded: on a post with hundreds of replies, Newest put the best-ranked ones in date order and never showed the newest. X now ranks the whole conversation, later pages keep the order, and a reply keeps the answers under it. The replies fade back until the new order lands, a reader further down starts at its first reply, and an order already read comes back at once. The choice carries over to the next thread, and a post with fewer than three replies has no chips. Most replies, Most reposts and Most views are gone, as X can't rank by them.
 
 - **Settings shows your picture, and its pages match.** The account card carries the account's avatar and name from the first frame, also while the server is offline. The Rage filter page is laid out in the same cards as the rest of Settings, with the built-in rules dimmed when the strictness leaves them out. What's new lines its bullets up at every text size, and both pages scroll under the bars instead of stopping short of them.

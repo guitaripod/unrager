@@ -91,6 +91,10 @@ enum ClientSettings {
         recentSearches = list
     }
 
+    static func removeRecentSearch(_ query: String) {
+        recentSearches = recentSearches.filter { $0 != query }
+    }
+
     static func clearRecentSearches() {
         defaults.removeObject(forKey: Key.recentSearches)
     }

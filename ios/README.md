@@ -101,7 +101,7 @@ Pick the **Unrager** target > Signing & Capabilities, choose your team and chang
 
 ## For the maintainer
 
-- **Simulator**: `xcodegen generate && xcodebuild -scheme Unrager -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`, then `xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Unrager.app`. In a Debug build the `UNRAGER_SCREEN` environment variable deep-navigates for screenshots (`SceneDelegate.handleDebugLaunch` lists the routes) and `UNRAGER_SERVER` points it at a server.
+- **Simulator**: `xcodegen generate && xcodebuild -scheme Unrager -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`, then `xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Unrager.app`. In a Debug build the `UNRAGER_SCREEN` environment variable deep-navigates for screenshots (`SceneDelegate.handleDebugLaunch` lists the routes; `UNRAGER_TOUR` walks many in one launch, see `DebugTour`) and `UNRAGER_SERVER` points it at a server.
 - **Ad-hoc install** with a distribution certificate (what the maintainer's phone uses): once, `python3 scripts/provision.py --udid <UDID> --serial <DIST_CERT_SERIAL>` mints the profile through the App Store Connect API; then `UDID=<UDID> ./scripts/install-device.sh` builds, signs and installs, with `SERVER=` for the address the app starts with.
 - **Tests**: `xcodebuild -project Unrager.xcodeproj -scheme Unrager -destination 'platform=iOS Simulator,name=iPhone Air' test`, and `cd ../UnragerKit && swift test`.
 - **Demo video**: `../demos/app/` records the app against a mock server with only made-up posts.

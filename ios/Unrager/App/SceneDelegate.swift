@@ -26,7 +26,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         NotificationCenterService.shared.attach(to: root)
         SessionSync.restore()
         #if DEBUG
-        handleDebugLaunch(root)
+        startDebugRoutes(root)
         #endif
     }
 
@@ -98,13 +98,29 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         return posts
     }
 
+    /// Opens the screen `UNRAGER_SCREEN` names, or walks every one in
+    /// `UNRAGER_TOUR`.
+    private func startDebugRoutes(_ root: RootViewController) {
+        #if targetEnvironment(simulator)
+        let touring = DebugTour.runIfRequested { [weak self] route in
+            guard let self else { return }
+            let fresh = RootViewController()
+            self.window?.rootViewController?.dismiss(animated: false)
+            self.window?.rootViewController = DebugWindowFrame.wrapIfRequested(fresh)
+            self.handleDebugLaunch(fresh, screen: route)
+        }
+        if touring { return }
+        #endif
+        guard let screen = ProcessInfo.processInfo.environment["UNRAGER_SCREEN"], !screen.isEmpty else { return }
+        handleDebugLaunch(root, screen: screen)
+    }
+
     /// Deterministic deep-navigation for screenshot QA, driven by the
     /// `UNRAGER_SCREEN` env var. Both `:` and `/` separate the route from its
     /// arguments (`thread:123` ≡ `thread/123`), matching how QA harnesses
     /// naturally write path-shaped routes; unmatched routes are logged so a
     /// silent miss can't masquerade as a green run.
-    private func handleDebugLaunch(_ root: RootViewController) {
-        guard let screen = ProcessInfo.processInfo.environment["UNRAGER_SCREEN"], !screen.isEmpty else { return }
+    private func handleDebugLaunch(_ root: RootViewController, screen: String) {
         let parts = screen.split(whereSeparator: { $0 == ":" || $0 == "/" }).map(String.init)
         let api = AppEnvironment.shared.api
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {

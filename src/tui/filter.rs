@@ -905,10 +905,6 @@ impl Rubric {
     }
 }
 
-pub fn build_system_prompt(cfg: &FilterConfig) -> String {
-    Rubric::new(cfg).prompt
-}
-
 /// The names of the built-in rage-bait rules, which every rubric but a
 /// relaxed one numbers after the user's topics.
 pub fn built_in_rule_labels() -> Vec<&'static str> {
@@ -1277,21 +1273,11 @@ impl FilterCache {
         }
     }
 
-    /// Persist a verdict only while `rubric_snapshot` still matches this
+    /// Persist verdicts only while `rubric_snapshot` still matches this
     /// cache's live rubric. A concurrent rubric edit rekeys the shared cache
     /// mid-request; writing under a stale snapshot would poison the new
     /// rubric's cache for the whole retention window. Shared by the SSE
     /// filter stream, the batch `/api/classify` route and the feed ingest.
-    pub fn put_if_current_rubric(
-        &mut self,
-        rubric_snapshot: &str,
-        tweet_id: &str,
-        decision: FilterDecision,
-    ) {
-        self.put_many_if_current_rubric(rubric_snapshot, &[(tweet_id, decision)]);
-    }
-
-    /// [`put_if_current_rubric`](Self::put_if_current_rubric) for a batch.
     pub fn put_many_if_current_rubric(
         &mut self,
         rubric_snapshot: &str,
@@ -1304,7 +1290,7 @@ impl FilterCache {
 
     /// [`put_judgements`](Self::put_judgements), only while `rubric_snapshot`
     /// is still the live rubric (see
-    /// [`put_if_current_rubric`](Self::put_if_current_rubric)).
+    /// [`put_many_if_current_rubric`](Self::put_many_if_current_rubric)).
     pub fn put_judgements_if_current_rubric(
         &mut self,
         rubric_snapshot: &str,
@@ -2329,7 +2315,7 @@ mod tests {
     #[test]
     fn system_prompt_numbers_the_topics() {
         let c = cfg(vec!["war", " ", "politics"], "keep humor");
-        let prompt = build_system_prompt(&c);
+        let prompt = Rubric::new(&c).prompt;
         assert!(prompt.contains("\n1. war\n2. politics\n"), "{prompt}");
         assert!(prompt.contains("keep humor"));
         assert!(prompt.contains("HIDE or KEEP"));
@@ -2338,7 +2324,7 @@ mod tests {
 
     #[test]
     fn balanced_adds_the_rage_bait_rules_and_keeps_what_it_is_unsure_of() {
-        let prompt = build_system_prompt(&cfg(vec!["war"], ""));
+        let prompt = Rubric::new(&cfg(vec!["war"], "")).prompt;
         assert!(prompt.contains("\n2. subtweets"));
         assert!(prompt.contains("ratio bait"));
         assert!(prompt.contains("\n4. engagement farming"));
@@ -2351,7 +2337,7 @@ mod tests {
     fn relaxed_asks_about_the_topics_alone() {
         let mut c = cfg(vec!["war"], "");
         c.strictness = Strictness::Relaxed;
-        let prompt = build_system_prompt(&c);
+        let prompt = Rubric::new(&c).prompt;
         assert!(
             prompt.contains("clearly its main subject:\n1. war\n\n"),
             "{prompt}"
@@ -2364,7 +2350,7 @@ mod tests {
     fn strict_hides_what_it_is_unsure_of_and_judges_authors() {
         let mut c = cfg(vec!["war"], "");
         c.strictness = Strictness::Strict;
-        let prompt = build_system_prompt(&c);
+        let prompt = Rubric::new(&c).prompt;
         assert!(prompt.contains("written by someone primarily known for one"));
         assert!(prompt.contains("subtweets"));
         assert!(!prompt.contains("KEEP short replies"));
@@ -2578,19 +2564,19 @@ mod tests {
     }
 
     #[test]
-    fn put_if_current_rubric_persists_when_matching() {
+    fn put_many_if_current_rubric_persists_when_matching() {
         let tmp = tempfile::NamedTempFile::new().unwrap();
         let mut cache = FilterCache::open(tmp.path(), "hash-a".into()).unwrap();
-        cache.put_if_current_rubric("hash-a", "tweet1", FilterDecision::Hide);
+        cache.put_many_if_current_rubric("hash-a", &[("tweet1", FilterDecision::Hide)]);
         assert_eq!(cache.get("tweet1"), Some(FilterDecision::Hide));
     }
 
     #[test]
-    fn put_if_current_rubric_drops_when_stale() {
+    fn put_many_if_current_rubric_drops_when_stale() {
         let tmp = tempfile::NamedTempFile::new().unwrap();
         let mut cache = FilterCache::open(tmp.path(), "hash-a".into()).unwrap();
         cache.rekey("hash-b".into()).unwrap();
-        cache.put_if_current_rubric("hash-a", "tweet1", FilterDecision::Hide);
+        cache.put_many_if_current_rubric("hash-a", &[("tweet1", FilterDecision::Hide)]);
         assert!(!cache.contains("tweet1"));
     }
 

@@ -114,24 +114,6 @@ pub struct Scorecard {
     pub unanswered: usize,
 }
 
-impl Scorecard {
-    pub fn wrongly_hidden_share(&self) -> f64 {
-        share(self.wrongly_hidden, self.fine)
-    }
-
-    pub fn caught_share(&self) -> f64 {
-        share(self.caught, self.rage)
-    }
-}
-
-fn share(part: usize, whole: usize) -> f64 {
-    if whole == 0 {
-        0.0
-    } else {
-        part as f64 / whole as f64
-    }
-}
-
 /// The 95% Wilson interval of `k` out of `n`, as shares.
 pub fn wilson(k: usize, n: usize) -> (f64, f64) {
     if n == 0 {
@@ -351,7 +333,5 @@ mod tests {
                 unanswered: 1,
             }
         );
-        assert_eq!(card.wrongly_hidden_share(), 0.5);
-        assert_eq!(Scorecard::default().caught_share(), 0.0);
     }
 }

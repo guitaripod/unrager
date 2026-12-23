@@ -1174,10 +1174,6 @@ impl GqlClient {
         self.cooldown_remaining(&Bucket::Op(Operation::AboutAccountQuery))
     }
 
-    pub fn notifications_rate_limit_remaining(&self) -> Option<Duration> {
-        self.cooldown_remaining(&Bucket::Op(Operation::NotificationsTimeline))
-    }
-
     pub fn ingest_rate_limit_remaining(&self) -> Option<Duration> {
         self.cooldown_remaining(&Bucket::Ingest)
     }

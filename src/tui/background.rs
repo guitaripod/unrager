@@ -59,10 +59,6 @@ impl Background {
         self.enabled
     }
 
-    pub fn is_placed(&self) -> bool {
-        self.placed_dims.is_some()
-    }
-
     /// Emits placement covering the full terminal. Idempotent while the
     /// dimensions are unchanged. When dimensions *do* change, the stale
     /// placement is explicitly removed before the new one is emitted —

@@ -181,17 +181,6 @@ pub enum MediaEntry {
     Failed(String),
 }
 
-impl MediaEntry {
-    pub fn dims(&self) -> Option<(u32, u32)> {
-        match self {
-            MediaEntry::ReadyKitty { w, h, .. } | MediaEntry::ReadyPixels { w, h, .. } => {
-                Some((*w, *h))
-            }
-            _ => None,
-        }
-    }
-}
-
 pub struct MediaRegistry {
     pub entries: HashMap<String, MediaEntry>,
     pub mode: MediaMode,

@@ -92,14 +92,6 @@ pub enum Error {
 }
 
 impl Error {
-    /// X's own numeric error code, when X named one.
-    pub fn x_code(&self) -> Option<i64> {
-        match self {
-            Error::GraphqlApi { code, .. } => *code,
-            _ => None,
-        }
-    }
-
     /// Whether X is refusing because it believes the client is automated,
     /// or because the account itself is restricted — the cases where the
     /// only correct response is to stop rather than retry. Retrying into
@@ -194,12 +186,6 @@ mod tests {
             }
             .is_automation_block()
         );
-    }
-
-    #[test]
-    fn the_code_is_reachable_for_callers() {
-        assert_eq!(api(Some(226), None, "x").x_code(), Some(226));
-        assert_eq!(Error::GraphqlShape("x".into()).x_code(), None);
     }
 
     #[test]

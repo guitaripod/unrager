@@ -72,7 +72,6 @@ pub struct FeedMeta {
 pub struct FeedStore {
     conn: Connection,
     seq: i64,
-    writable: bool,
     _lock: Option<File>,
 }
 
@@ -85,7 +84,6 @@ impl FeedStore {
         Ok(Self {
             conn,
             seq,
-            writable: false,
             _lock: None,
         })
     }
@@ -106,13 +104,8 @@ impl FeedStore {
         Ok(Some(Self {
             conn,
             seq,
-            writable: true,
             _lock: Some(lock_file),
         }))
-    }
-
-    pub fn is_writable(&self) -> bool {
-        self.writable
     }
 
     /// Insert a freshly fetched tweet, or refresh an existing row's payload and

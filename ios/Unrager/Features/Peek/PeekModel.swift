@@ -34,7 +34,7 @@ struct PeekPerson: Identifiable, Hashable {
         name = user.name
         verified = user.verified
         avatarURL = user.avatarURL.flatMap(URL.init)
-        bio = user.bio.flatMap { $0.isEmpty ? nil : $0 }
+        bio = ProfileText.plainBio(user.bio)
         bannerURL = user.bannerURL.flatMap(URL.init)
         followers = user.followers
         following = user.following

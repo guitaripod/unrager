@@ -887,7 +887,7 @@ final class NotificationsViewController: UIViewController {
                 if order.isEmpty {
                     emptyState.isHidden = false
                     skeleton.isHidden = true
-                    emptyState.show(symbol: "exclamationmark.triangle", title: "Couldn't load",
+                    emptyState.show(symbol: "exclamationmark.triangle", title: "Couldn't load notifications",
                                     subtitle: error.localizedDescription, showRetry: true)
                 }
                 AppLogger.shared.warn("notifications load failed: \(error)", category: .timeline)

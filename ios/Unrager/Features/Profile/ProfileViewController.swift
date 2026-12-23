@@ -411,7 +411,7 @@ final class ProfileViewController: FeedViewController {
             return
         }
         let sheet = UIAlertController(
-            title: "Block @\(handle)?",
+            title: "Block this account?",
             message: "They won't be able to follow you or see your posts, and you won't see theirs.",
             preferredStyle: .actionSheet)
         sheet.addAction(UIAlertAction(title: "Block @\(handle)", style: .destructive) { [weak self] _ in

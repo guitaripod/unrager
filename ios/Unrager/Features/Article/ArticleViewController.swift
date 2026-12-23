@@ -991,7 +991,10 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
             summaryText.attributedText = summaryBody("Couldn't summarise this article. \(message)", muted: true)
         }
         var chip = summaryChip.configuration
-        chip?.baseForegroundColor = open ? palette.accent : palette.text
+        let ink = open ? palette.accent : palette.text
+        chip?.baseForegroundColor = ink
+        chip?.image = DesignSystem.icon("sparkles", pointSize: 12, weight: .semibold)?
+            .withTintColor(ink, renderingMode: .alwaysOriginal)
         summaryChip.configuration = chip
         summaryChip.accessibilityTraits = open ? [.button, .selected] : .button
         guard summaryCard.isHidden == open else { return }

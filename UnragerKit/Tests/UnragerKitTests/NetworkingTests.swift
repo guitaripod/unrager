@@ -108,7 +108,9 @@ struct APIErrorMessageTests {
         #expect(offline.contains("offline"))
         #expect(refused.contains("Could not connect"))
         #expect(offline != refused)
-        #expect(APIError.network("").errorDescription?.contains("()") == false)
+        #expect(refused.hasPrefix("Could not connect to the server. Check that the unrager server is running"))
+        #expect(APIError.network("Timed out").errorDescription?.hasPrefix("Timed out. Check") == true)
+        #expect(APIError.network("").errorDescription?.hasPrefix("Can't reach the unrager server. Check") == true)
     }
 }
 

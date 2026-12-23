@@ -1145,7 +1145,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
             loadingIndicator.stopAnimating()
             hideCollecting()
             emptyState.isHidden = false
-            emptyState.show(symbol: "exclamationmark.triangle", title: "Couldn't load", subtitle: error, showRetry: true)
+            emptyState.show(symbol: "exclamationmark.triangle", title: viewModel.failureTitle, subtitle: error, showRetry: true)
         } else {
             hideSkeleton()
             loadingIndicator.stopAnimating()

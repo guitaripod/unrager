@@ -54,4 +54,12 @@ struct PolishTests {
     func bio() {
         #expect(UserRowCell.oneParagraph("Illustrator.\n\nPortfolio: a.example") == "Illustrator. Portfolio: a.example")
     }
+
+    @Test("A bio in a row shortens its addresses, and an empty one is nothing")
+    func plainBio() {
+        #expect(ProfileText.plainBio("Portfolio: https://mirakoski.example/work/") == "Portfolio: mirakoski.example/work")
+        #expect(ProfileText.plainBio("Coffee & maps") == "Coffee & maps")
+        #expect(ProfileText.plainBio("") == nil)
+        #expect(ProfileText.plainBio(nil) == nil)
+    }
 }

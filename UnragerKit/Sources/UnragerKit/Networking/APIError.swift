@@ -131,9 +131,8 @@ extension APIError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidRequest(let m): return m
-        case .network(let detail), .connectionLost(let detail):
-            let cause = detail.isEmpty ? "" : " (\(detail))"
-            return "Can't reach the unrager server\(cause). Check the server address in Settings and that the server is running."
+        case .network(let cause), .connectionLost(let cause):
+            return Self.unreachableMessage(cause: cause)
         case .timeout: return "The request timed out."
         case .cancelled: return "Cancelled."
         case .unauthorized: return "The server isn't logged in to X (cookies missing or expired)."
@@ -153,6 +152,15 @@ extension APIError: LocalizedError {
             return "The server didn't answer in time, so the post may have gone out anyway. Check your profile before posting it again."
         case .streamEndedEarly: return "The connection to the unrager server dropped before the answer finished. Try again."
         }
+    }
+
+    /// What went wrong in the system's own sentence, then what to look at.
+    private static func unreachableMessage(cause: String) -> String {
+        guard let last = cause.last else {
+            return "Can't reach the unrager server. Check that it's running and that its address in Settings is right."
+        }
+        let sentence = last.isPunctuation ? cause : cause + "."
+        return "\(sentence) Check that the unrager server is running and that its address in Settings is right."
     }
 
     /// "in 45 s", "in 4 min", "in 2 h": a wait rounded up to the unit that

@@ -59,7 +59,7 @@ struct RetryTests {
     @Test("A dropped connection reads like any other unreachable server, and is retryable")
     func connectionLostMessage() {
         let error = APIError.connectionLost("The network connection was lost.")
-        #expect(error.errorDescription?.contains("Can't reach the unrager server") == true)
+        #expect(error.errorDescription?.contains("Check that the unrager server is running") == true)
         #expect(error.isRetryable)
         #expect(!APIError.rateLimited("x").retriesOnce)
     }

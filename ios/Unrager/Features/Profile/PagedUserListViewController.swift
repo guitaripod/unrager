@@ -496,7 +496,7 @@ class PagedUserListViewController: UIViewController {
                 AppLogger.shared.warn("user list load failed: \(error)", category: logCategory)
                 if order.isEmpty {
                     emptyState.isHidden = false
-                    emptyState.show(symbol: "exclamationmark.triangle", title: "Couldn't load",
+                    emptyState.show(symbol: "exclamationmark.triangle", title: "Couldn't load people",
                                     subtitle: error.localizedDescription, showRetry: true)
                 } else if reset {
                     refreshFailed = true

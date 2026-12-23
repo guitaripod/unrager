@@ -45,6 +45,7 @@ final class AppEnvironment {
     }
 
     private static var handleKey: String { "unrager.cache.handle.\(AppSettings.serverURLString)" }
+    private static var nameKey: String { "unrager.cache.name.\(AppSettings.serverURLString)" }
 
     /// The handle this server last said was signed in, kept across launches so
     /// the profile tab can open at once instead of waiting on `whoami`. A hint
@@ -53,9 +54,15 @@ final class AppEnvironment {
         UserDefaults.standard.string(forKey: Self.handleKey)
     }
 
+    /// The name that goes with `rememberedHandle`.
+    var rememberedName: String? {
+        UserDefaults.standard.string(forKey: Self.nameKey)
+    }
+
     private func remember(_ account: Whoami?) {
         guard let account else { return }
         UserDefaults.standard.set(account.handle, forKey: Self.handleKey)
+        UserDefaults.standard.set(account.name, forKey: Self.nameKey)
     }
 
     /// An answer from the server the address pointed at when it was asked is

@@ -54,6 +54,11 @@ final class RootViewController: UIViewController {
         selectedIndex = index
         return stacks[index] as? UINavigationController
     }
+
+    /// Opens the iPhone's sidebar once the first screen has settled.
+    func debugOpenSidebar() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.phoneSidebar?.sidebar.open() }
+    }
     #endif
 
     /// The tab showing. Setting it is the same switch the bar makes.

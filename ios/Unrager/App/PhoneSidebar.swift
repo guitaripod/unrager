@@ -82,7 +82,7 @@ final class PhoneSidebar: NSObject {
     /// or a screenshot route, never spends the first look.
     nonisolated static var isStaged: Bool {
         let process = ProcessInfo.processInfo
-        return process.environment["UNRAGER_SCREEN"]?.isEmpty == false
+        return ["UNRAGER_SCREEN", "UNRAGER_TOUR"].contains { process.environment[$0]?.isEmpty == false }
             || process.arguments.contains { $0.hasPrefix("-unrager.") }
     }
 
@@ -153,7 +153,7 @@ final class PhoneSidebar: NSObject {
     private var facts: Facts {
         var facts = Facts()
         facts.tabs = root?.tabs ?? TabItem.defaults
-        facts.name = account?.name
+        facts.name = account?.name ?? AppEnvironment.shared.rememberedName
         facts.handle = account?.handle ?? AppEnvironment.shared.rememberedHandle
         facts.server = Self.serverName(AppSettings.serverURL)
         facts.serverDown = serverDown

@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **When something fails, the screen says what and what to do.** "Couldn't load notifications" or "Couldn't load bookmarks" stands where every screen said "Couldn't load", over one plain sentence on the cause and what to check, and Settings shows that sentence in full. Addresses in people's bios are short everywhere, and the sidebar has your name from the first frame.
+
 - **The postcard editor is easier to read.** The card sits in the middle of its space, the options are small chips that no longer look like the buttons under them, every theme shows its accent colour, so the two black ones can be told apart, and Share is in one place. The buttons stay whole at the largest text sizes.
 
 - **A profile's name is whole again on the iPad.** The board under the header was laid out before the header was filled in, so a "Mutual" or "Muted" capsule that arrived late cut the name in half and pushed the handle out. A server that doesn't answer no longer hides a profile the app already has, either.

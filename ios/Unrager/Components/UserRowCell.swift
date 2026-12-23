@@ -23,7 +23,7 @@ struct UserRow: Hashable {
         handle = user.handle
         verified = user.verified
         avatarURL = user.avatarURL.flatMap(URL.init)
-        bio = user.bio.flatMap { $0.isEmpty ? nil : $0 }
+        bio = ProfileText.plainBio(user.bio)
         followers = user.followers
         following = user.followedByMe
         followsMe = user.followsMe

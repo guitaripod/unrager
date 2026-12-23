@@ -188,6 +188,13 @@ enum ProfileText {
         return attributed
     }
 
+    /// A bio for a row or a card, where its links don't open: the addresses are
+    /// shortened as the profile shows them. Nil when there is nothing to say.
+    static func plainBio(_ text: String?) -> String? {
+        guard let text, !text.isEmpty else { return nil }
+        return text.replacing(/https?:\/\/\S+/) { websiteLabel(String($0.output)) }
+    }
+
     /// The tap targets in a bio, in reading order, with what VoiceOver calls
     /// each: "@handle", "#tag" or the address's label.
     static func links(in text: NSAttributedString) -> [(name: String, url: URL)] {

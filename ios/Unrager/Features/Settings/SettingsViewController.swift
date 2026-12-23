@@ -348,7 +348,8 @@ final class SettingsViewController: UIViewController {
             cell.accessories = [.customView(configuration: .init(
                 customView: Self.pencil(), placement: .trailing(), maintainsFixedSize: true))]
         case .serverStatus:
-            tile("bolt.horizontal.fill", .systemGreen)
+            let isOffline = if case .offline = connection { true } else { false }
+            tile("bolt.horizontal.fill", isOffline ? .systemRed : .systemGreen)
             content.text = "Connection"
             switch connection {
             case .checking:
@@ -360,7 +361,7 @@ final class SettingsViewController: UIViewController {
                 content.secondaryText = reason
                 content.secondaryTextProperties.color = .systemRed
             }
-            content.secondaryTextProperties.numberOfLines = 2
+            content.secondaryTextProperties.numberOfLines = 0
         case .rageFilter:
             tile("line.3.horizontal.decrease", .systemRed)
             toggle("Rage filter", isOn: AppSettings.filterEnabled) { [weak self] isOn in

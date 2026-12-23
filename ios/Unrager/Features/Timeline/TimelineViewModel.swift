@@ -187,6 +187,17 @@ final class TimelineViewModel {
         }
     }
 
+    /// What a feed that could not be loaded says is missing.
+    var failureTitle: String {
+        switch source {
+        case .home, .user: return "Couldn't load posts"
+        case .search: return "Couldn't search X"
+        case .mentions: return "Couldn't load mentions"
+        case .bookmarks: return "Couldn't load bookmarks"
+        case .quotes: return "Couldn't load quotes"
+        }
+    }
+
     func updateSource(_ newSource: Source) {
         guard newSource != source else { return }
         source = newSource

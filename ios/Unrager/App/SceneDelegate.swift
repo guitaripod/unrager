@@ -162,6 +162,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                     title: "Last crash", message: Self.lastCrashReport(), preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: "OK", style: .default))
                 root.present(alert, animated: false)
+            case "sidebar": root.debugOpenSidebar()
             case "bannertest":
                 Task { @MainActor in
                     NotificationPrefs.bannersEnabled = true

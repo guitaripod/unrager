@@ -79,6 +79,7 @@ public enum AppSettings {
         static let fontScale = "unrager.fontScale"
         static let composeViaOfficialApp = "unrager.composeViaOfficialApp"
         static let postStatsMode = "unrager.postStatsMode"
+        static let replySort = "unrager.replySort"
     }
 
     /// Posted after the user changes `fontScale` so already-visible views can
@@ -155,6 +156,13 @@ public enum AppSettings {
     public static var postStatsMode: PostStatsMode {
         get { PostStatsMode(rawValue: defaults.integer(forKey: Key.postStatsMode)) ?? .onTap }
         set { defaults.set(newValue.rawValue, forKey: Key.postStatsMode) }
+    }
+
+    /// The order threads open their replies in: the one last chosen in any of
+    /// them.
+    public static var replySort: ReplySort {
+        get { defaults.string(forKey: Key.replySort).flatMap(ReplySort.init) ?? .top }
+        set { defaults.set(newValue.rawValue, forKey: Key.replySort) }
     }
 
     public static var imagesEnabled: Bool {

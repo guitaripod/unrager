@@ -47,6 +47,15 @@ final class ChipControl: UIControl {
         }
     }
 
+    /// Whether what the chip asks for is on its way: its title breathes until
+    /// it lands.
+    var isBusy = false {
+        didSet {
+            guard isBusy != oldValue else { return }
+            breathe()
+        }
+    }
+
     init(title: String, tint: UIColor = DesignSystem.Color.accent) {
         self.title = title
         self.tint = tint
@@ -74,6 +83,20 @@ final class ChipControl: UIControl {
 
     override var isHighlighted: Bool {
         didSet { alpha = isHighlighted ? 0.7 : 1 }
+    }
+
+    private func breathe() {
+        label.layer.removeAnimation(forKey: "busy")
+        accessibilityValue = isBusy ? "Loading" : nil
+        guard isBusy, window != nil else { return }
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 1
+        pulse.toValue = 0.4
+        pulse.duration = 0.55
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        label.layer.add(pulse, forKey: "busy")
     }
 
     func setCount(_ newCount: Int?) {

@@ -138,6 +138,11 @@ final class LensBarView: UICollectionReusableView {
         }
     }
 
+    /// Pulses the chosen chip while what it asks for is on its way.
+    func setBusy(_ busy: Bool) {
+        for (id, control) in controls { control.isBusy = busy && id == chosen }
+    }
+
     private func showPlaceholders() {
         guard !showsPlaceholders || placeholderStack.isHidden else { return }
         showsPlaceholders = true

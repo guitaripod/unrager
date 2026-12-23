@@ -50,9 +50,11 @@ public struct ThreadView: Decodable, Sendable {
     public let ancestors: [Tweet]
     public let replies: [Tweet]
     public let cursor: String?
+    /// The order the replies came in, nil from a server too old to sort them.
+    public let sort: ReplySort?
 
     enum CodingKeys: String, CodingKey {
-        case focal, ancestors, replies, cursor
+        case focal, ancestors, replies, cursor, sort
     }
 
     public init(from decoder: Decoder) throws {
@@ -61,6 +63,7 @@ public struct ThreadView: Decodable, Sendable {
         ancestors = try c.decodeLossy(Tweet.self, forKey: .ancestors)
         replies = try c.decodeLossy(Tweet.self, forKey: .replies)
         cursor = try c.decodeIfPresent(String.self, forKey: .cursor)
+        sort = try? c.decodeIfPresent(ReplySort.self, forKey: .sort)
     }
 }
 

@@ -16,7 +16,30 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, String>!
     private var tweetsByID: [String: Tweet] = [:]
-    private var replyOrder: [String] = []
+    /// The replies on screen, in the order they are shown.
+    private var replies = ReplyList() {
+        didSet { replyIDs = Set(replies.ids) }
+    }
+    private var replyIDs = Set<String>()
+    /// The other orders this thread was read in, so going back to one is
+    /// instant and picks up where it was.
+    private var readOrders: [ReplySort: ReplyList] = [:]
+    /// The order the reader chose, and the one the rows are in: they differ
+    /// while X puts the conversation in the new order.
+    private var chosenSort = AppSettings.replySort
+    private var shownSort = AppSettings.replySort
+    private var isReordering = false
+    private var offersSort = false
+    /// Counts the times the replies were asked for anew. An answer to an
+    /// earlier question is dropped.
+    private var epoch = 0
+    /// Reads one page of the conversation: a cursor, and the order it is in.
+    var fetchPage: @MainActor (String?, ReplySort) async throws -> ThreadView
+    /// The replies as the list shows them, and the order chosen for them.
+    var shownReplies: [String] { dataSource.snapshot().itemIdentifiers(inSection: .replies) }
+    var sortChoice: ReplySort { chosenSort }
+    /// The chips over the replies, none when there is nothing to sort.
+    var sortChips: [LensChip] { offersSort ? ReplySort.chips : [] }
     private var ancestorOrder: [String] = []
     private var focalID: String?
     /// When opened from a notification/permalink (by id), scroll to the focal
@@ -29,14 +52,11 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     /// posts a reply.
     private var focalPin = FocalPin()
     private var selfHandle: String?
-    private var cursor: String?
-    private var exhausted = false
     private var loadingMore = false
     private var didRenderFocal = false
     private var threadLoaded = false
     private var repliesFailure: String?
     private var failedLoadWasReload = false
-    private var replySort: ReplySort = .conversation
     /// The reply the user just posted from here, to scroll to once the
     /// reloaded thread shows it.
     private var postedReplyID: String?
@@ -68,24 +88,6 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     /// the full conversation landing over the focal post, a re-sort, a reload —
     /// re-bind only the rows that actually changed.
     private var renderedRows: [String: ThreadRowState] = [:]
-
-    /// Reply orderings offered by the sort control — the TUI's `s` cycle
-    /// (newest / most liked / most replies / most reposts / most views) plus
-    /// the server's natural conversation order as the default.
-    private enum ReplySort: CaseIterable {
-        case conversation, newest, likes, replies, reposts, views
-
-        var title: String {
-            switch self {
-            case .conversation: return "Conversation"
-            case .newest: return "Newest"
-            case .likes: return "Most liked"
-            case .replies: return "Most replies"
-            case .reposts: return "Most reposts"
-            case .views: return "Most views"
-            }
-        }
-    }
 
     private lazy var registration = UICollectionView.CellRegistration<TweetCell, String> {
         [weak self] cell, _, id in
@@ -162,6 +164,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     /// `Tweet` isn't in hand; falls back to a spinner until the thread loads.
     init(tweetID: String) {
         self.tweetID = tweetID
+        fetchPage = { try await AppEnvironment.shared.api.thread(id: tweetID, cursor: $0, sort: $1) }
         super.init(nibName: nil, bundle: nil)
         scrollToFocalOnLoad = true
     }
@@ -211,7 +214,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
             image: DesignSystem.icon("arrowshape.turn.up.left"),
             primaryAction: UIAction { [weak self] _ in self?.replyToFocal() })
         reply.accessibilityLabel = "Reply"
-        navigationItem.rightBarButtonItems = [reply, sortButton]
+        navigationItem.rightBarButtonItem = reply
 
         let reg = registration
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { cv, ip, id in
@@ -220,6 +223,13 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         footer.attach(to: collectionView)
         footer.onRetry = { [weak self] in self?.retryReplies() }
         footer.install(on: dataSource)
+        let footerProvider = dataSource.supplementaryViewProvider
+        let sortBar = sortBarRegistration
+        dataSource.supplementaryViewProvider = { cv, kind, ip in
+            kind == LensBarView.kind
+                ? cv.dequeueConfiguredReusableSupplementary(using: sortBar, for: ip)
+                : footerProvider?(cv, kind, ip)
+        }
         renderFocalIfAvailable()
         resolveSelfHandle()
         observeDisplayChanges()
@@ -273,8 +283,9 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
             leaveDeletedThread()
             return
         }
-        guard replyOrder.contains(id) || ancestorOrder.contains(id) else { return }
-        replyOrder.removeAll { $0 == id }
+        for sort in readOrders.keys { readOrders[sort]?.remove(id) }
+        guard replyIDs.contains(id) || ancestorOrder.contains(id) else { return }
+        replies.remove(id)
         ancestorOrder.removeAll { $0 == id }
         tweetsByID[id] = nil
         var snapshot = dataSource.snapshot()
@@ -296,8 +307,9 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         }
     }
 
-    /// The list layout, with swipe actions on every row and a status footer
-    /// under the replies section only.
+    /// The list layout, with swipe actions on every row. The replies carry the
+    /// chips that sort them, which stay under the navigation bar while the
+    /// replies scroll, and a status footer.
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
             var config = UICollectionLayoutListConfiguration(appearance: .plain)
@@ -311,7 +323,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
             }
             let section = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             if sectionIndex == Section.replies.rawValue {
-                section.boundarySupplementaryItems = [PagingFooter.boundaryItem()]
+                section.boundarySupplementaryItems = [LensBarView.boundaryItem(), PagingFooter.boundaryItem()]
             }
             return section
         }
@@ -341,17 +353,19 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         return UISwipeActionsConfiguration(actions: [reply, like])
     }
 
-    /// The replies footer: "Loading replies…" until the thread first lands or
+    /// Brings what frames the replies in step with them: the chips over them,
+    /// and the footer, "Loading replies…" until the thread first lands or
     /// while a later page is in flight, a retry when a load failed, and "No
     /// replies yet" once a finished thread has none.
     private func updateFooter() {
+        updateOffersSort()
         if let failure = repliesFailure {
             footer.set(.failed(failure))
         } else if !threadLoaded {
             footer.set(.loading("Loading replies…"))
         } else if loadingMore {
             footer.set(.loading("Loading more…"))
-        } else if replyOrder.isEmpty {
+        } else if replies.ids.isEmpty, !isReordering {
             footer.set(.note("No replies yet"))
         } else {
             footer.set(.hidden)
@@ -364,76 +378,219 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         if failedLoadWasReload { load() } else { loadMore() }
     }
 
-    /// The reply sort control: an `arrow.up.arrow.down` menu mirroring the
-    /// TUI's `s` cycle. Re-sorts the loaded replies locally — no refetch — and
-    /// later pages slot into the chosen order as they arrive.
-    private lazy var sortButton: UIBarButtonItem = {
-        let item = UIBarButtonItem(image: DesignSystem.icon("arrow.up.arrow.down"), menu: sortMenu())
-        item.accessibilityLabel = "Sort replies"
-        return item
-    }()
+    // MARK: - Reply order
 
-    private func sortMenu() -> UIMenu {
-        UIMenu(title: "Sort replies", options: .singleSelection, children: ReplySort.allCases.map { sort in
-            UIAction(title: sort.title, state: sort == replySort ? .on : .off) { [weak self] _ in
-                self?.setReplySort(sort)
-            }
-        })
+    private lazy var sortBarRegistration = UICollectionView.SupplementaryRegistration<LensBarView>(
+        elementKind: LensBarView.kind) { [weak self] bar, _, _ in
+        self?.configureSortBar(bar)
     }
 
-    private func setReplySort(_ sort: ReplySort) {
-        guard sort != replySort else { return }
-        replySort = sort
-        sortButton.menu = sortMenu()
-        Haptics.selection()
-        guard let focalID else { return }
-        applyThread(ancestors: ancestorOrder, focal: focalID, reconfigureExisting: true)
+    private func configureSortBar(_ bar: LensBarView) {
+        bar.onSelect = { [weak self] id in ReplySort(rawValue: id).map { self?.chooseSort($0) } }
+        bar.configure(chips: sortChips, selected: chosenSort.rawValue)
+        bar.setBusy(isReordering)
+    }
+
+    private func refreshSortBar() {
+        for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: LensBarView.kind) {
+            (collectionView.supplementaryView(forElementKind: LensBarView.kind, at: indexPath) as? LensBarView)
+                .map(configureSortBar)
+        }
+    }
+
+    /// Shows the chips when there is something to put in order: at once for a
+    /// post that says it has the replies, so nothing moves when they land, and
+    /// then by the conversations that came. Chips already up stay up while
+    /// later pages arrive.
+    private func updateOffersSort() {
+        let promised = (focalTweet?.replyCount ?? 0) >= ReplySort.fewestBranches
+        let offers: Bool
+        if threadLoaded {
+            offers = promised && !replies.isComplete
+                || ReplyBranches.split(replies.ids.compactMap { tweetsByID[$0] }).count >= ReplySort.fewestBranches
+        } else {
+            offers = promised && repliesFailure == nil
+        }
+        guard offers != offersSort else { return }
+        offersSort = offers
+        refreshSortBar()
+        DispatchQueue.main.async { [weak self] in
+            guard let list = self?.collectionView, list.window != nil else { return }
+            list.performBatchUpdates(nil)
+        }
+    }
+
+    /// Puts the replies in `sort` order: at once when the thread already knows
+    /// it, otherwise the rows step back until X answers. A choice made while
+    /// another is on its way replaces it.
+    func chooseSort(_ sort: ReplySort) {
+        guard sort != chosenSort else { return }
+        chosenSort = sort
+        AppSettings.replySort = sort
+        refreshSortBar()
+        guard threadLoaded else { return load() }
+        epoch += 1
+        loadingMore = false
+        repliesFailure = nil
+        if sort == shownSort {
+            setReordering(false)
+            updateFooter()
+        } else if let known = knownOrder(sort) {
+            show(known, in: sort)
+        } else {
+            setReordering(true)
+            updateFooter()
+            fetchOrder(sort)
+        }
+    }
+
+    /// The order as this thread read it before, or worked out here when every
+    /// reply is in hand. `top` is X's own ranking, so only X can give it.
+    private func knownOrder(_ sort: ReplySort) -> ReplyList? {
+        if let read = readOrders[sort] { return read }
+        let loaded = replies.ids.compactMap { tweetsByID[$0] }
+        guard sort != .top, replies.isComplete,
+              ReplyBranches.split(loaded).count >= focalTweet?.replyCount ?? .max else { return nil }
+        return ReplyList(ids: ReplyBranches.sorted(loaded, by: sort).map(\.restID), isComplete: true)
+    }
+
+    private func fetchOrder(_ sort: ReplySort) {
+        let asked = epoch
+        let started = CACurrentMediaTime()
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let page = try await fetchPage(nil, sort)
+                guard asked == epoch else { return }
+                var list = ReplyList()
+                list.append(takeIn(page, sort: sort), cursor: page.cursor)
+                let answered = CACurrentMediaTime()
+                show(list, in: sort)
+                AppLogger.shared.info(
+                    "replies in \(sort.rawValue) order: \(list.ids.count) rows, answered in "
+                        + "\(Int((answered - started) * 1000)) ms, shown in "
+                        + "\(Int((CACurrentMediaTime() - answered) * 1000)) ms", category: .thread)
+            } catch {
+                guard asked == epoch else { return }
+                AppLogger.shared.warn("replies in \(sort.rawValue) order failed: \(error)", category: .thread)
+                chosenSort = shownSort
+                AppSettings.replySort = shownSort
+                setReordering(false)
+                updateFooter()
+                showToast("Couldn't sort the replies")
+            }
+        }
+    }
+
+    /// Trades the replies on screen for `list`, keeping the order they were in
+    /// for the way back. A reader further down starts over at the first reply;
+    /// one who still sees the post keeps their place.
+    private func show(_ list: ReplyList, in sort: ReplySort) {
+        readOrders[shownSort] = replies
+        readOrders[sort] = nil
+        replies = list
+        shownSort = sort
+        isReordering = false
+        refreshSortBar()
+        InlineVideoPlayback.pauseAll(in: collectionView)
+        applyReplies()
+        returnToFirstReply()
+        raiseReplies()
+        updateFooter()
+        scheduleVideoSettle()
+        UIAccessibility.post(notification: .announcement, argument: sort.announcement)
+    }
+
+    private func applyReplies() {
+        var snapshot = dataSource.snapshot()
+        let shown = Set(snapshot.itemIdentifiers)
+        snapshot.deleteItems(snapshot.itemIdentifiers(inSection: .replies))
+        snapshot.appendItems(replies.ids, toSection: .replies)
+        let stale = ThreadRowState.stale(
+            among: replies.ids.filter(shown.contains),
+            rendered: renderedRows, state: { [weak self] in self?.rowState(for: $0) })
+        if !stale.isEmpty { snapshot.reconfigureItems(stale) }
+        dataSource.apply(snapshot, animatingDifferences: false)
+        collectionView.layoutIfNeeded()
+    }
+
+    /// Brings the first reply up under the pinned chips when the reader is
+    /// below it. The new rows are measured where they land before the end of
+    /// the list is known, so the offset is held to it only afterwards.
+    private func returnToFirstReply() {
+        guard let focalID, let indexPath = dataSource.indexPath(for: focalID),
+              let focal = collectionView.layoutAttributesForItem(at: indexPath) else { return }
+        let start = max(topOffset, focal.frame.maxY - collectionView.adjustedContentInset.top)
+        guard collectionView.contentOffset.y > start else { return }
+        collectionView.setContentOffset(CGPoint(x: 0, y: start), animated: false)
+        collectionView.layoutIfNeeded()
+        guard maxOffset < start else { return }
+        collectionView.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: false)
+        collectionView.layoutIfNeeded()
+    }
+
+    private static let steppedBackAlpha: CGFloat = 0.35
+
+    private var visibleReplyCells: [UICollectionViewCell] {
+        collectionView.indexPathsForVisibleItems
+            .filter { $0.section == Section.replies.rawValue }
+            .sorted()
+            .compactMap(collectionView.cellForItem)
+    }
+
+    /// Fades the replies back while X works out their new order, and forward
+    /// again when it couldn't.
+    private func setReordering(_ reordering: Bool) {
+        guard reordering != isReordering else { return refreshSortBar() }
+        isReordering = reordering
+        refreshSortBar()
+        let cells = visibleReplyCells
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            cells.forEach { $0.contentView.alpha = reordering ? Self.steppedBackAlpha : 1 }
+        }
+    }
+
+    /// Lets the replies rise into their new order, each a touch behind the one
+    /// above; under Reduce Motion they only fade in.
+    private func raiseReplies() {
+        let rise: CGFloat = UIAccessibility.isReduceMotionEnabled ? 0 : 14
+        for (index, cell) in visibleReplyCells.enumerated() {
+            cell.contentView.alpha = 0
+            cell.contentView.transform = CGAffineTransform(translationX: 0, y: rise)
+            UIView.animate(
+                withDuration: 0.36, delay: Double(min(index, 6)) * 0.025,
+                usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: [.allowUserInteraction]
+            ) {
+                cell.contentView.alpha = 1
+                cell.contentView.transform = .identity
+            }
+        }
+    }
+
+    /// Keeps a page's posts and returns the replies it adds, in order: never
+    /// the post itself or one above it, which a later page can repeat, nor one
+    /// deleted here. A server too old to sort sends X's own ranking whatever
+    /// was asked, so its pages are put in order here.
+    private func takeIn(_ page: ThreadView, sort: ReplySort) -> [String] {
+        let above = Set(ancestorOrder + [focalID].compactMap { $0 })
+        let fresh = page.replies.filter {
+            !above.contains($0.restID) && !TimelineViewModel.wasDeleted($0.restID)
+        }
+        for reply in fresh { tweetsByID[reply.restID] = reply }
+        return (page.sort == nil ? ReplyBranches.sorted(fresh, by: sort) : fresh).map(\.restID)
     }
 
     /// The account whose post this row already sits under, so its reply caption
-    /// names only anyone else it tags: its parent when that is shown above it
-    /// (an ancestor, the focal post or a reply nested over it), the focal post
-    /// for a reply to the focal in a flat sort. Nil when the parent isn't on
-    /// screen, and the caption names everyone.
+    /// names only anyone else it tags: its parent, whenever that is in the
+    /// thread, since every order keeps an answer under what it answers. Nil
+    /// when the parent isn't on screen, and the caption names everyone.
     private func impliedReplyHandles(for id: String) -> Set<String>? {
-        guard let tweet = tweetsByID[id], let parentID = tweet.inReplyToTweetID,
-              let parent = tweetsByID[parentID] else { return nil }
-        let parentIsAbove: Bool
-        if replySort == .conversation || !replyOrder.contains(id) {
-            parentIsAbove = parentID == focalID || ancestorOrder.contains(parentID)
-                || replyOrder.contains(parentID)
-        } else {
-            parentIsAbove = parentID == focalID
-        }
-        return parentIsAbove ? [parent.author.handle.lowercased()] : nil
+        guard let parentID = tweetsByID[id]?.inReplyToTweetID, let parent = tweetsByID[parentID],
+              parentID == focalID || ancestorOrder.contains(parentID) || replyIDs.contains(parentID)
+        else { return nil }
+        return [parent.author.handle.lowercased()]
     }
 
-    /// The reply ids in display order: the server's conversation order, or a
-    /// deterministic local re-sort by the chosen metric (ties keep arrival
-    /// order, so appending a page never shuffles equal rows).
-    private func displayedReplies() -> [String] {
-        guard replySort != .conversation else { return replyOrder }
-        let arrival = Dictionary(uniqueKeysWithValues: replyOrder.enumerated().map { ($1, $0) })
-        func metric(_ id: String) -> Double {
-            guard let tweet = tweetsByID[id] else { return 0 }
-            switch replySort {
-            case .conversation: return 0
-            case .newest: return tweet.createdAt.timeIntervalSince1970
-            case .likes: return Double(tweet.likeCount)
-            case .replies: return Double(tweet.replyCount)
-            case .reposts: return Double(tweet.retweetCount)
-            case .views: return Double(tweet.viewCount ?? 0)
-            }
-        }
-        return replyOrder.sorted { a, b in
-            let (ma, mb) = (metric(a), metric(b))
-            if ma != mb { return ma > mb }
-            return (arrival[a] ?? 0) < (arrival[b] ?? 0)
-        }
-    }
-
-    /// Paints just the focal tweet immediately (when handed a `Tweet`), so the
-    /// screen shows content before the network round-trip resolves.
     /// Shows the placeholder posts while the conversation is on its way.
     private func showLoading() {
         guard loadingSkeleton.isHidden else { return }
@@ -448,6 +605,8 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         loadingSkeleton.isHidden = true
     }
 
+    /// Paints just the focal tweet immediately (when handed a `Tweet`), so the
+    /// screen shows content before the network round-trip resolves.
     private func renderFocalIfAvailable() {
         guard let focalID, tweetsByID[focalID] != nil else {
             showLoading()
@@ -489,11 +648,17 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         emptyState.isHidden = true
         repliesFailure = nil
         if !didRenderFocal { showLoading() }
+        epoch += 1
+        loadingMore = false
+        setReordering(false)
         updateFooter()
+        let asked = epoch
+        let sort = chosenSort
         Task {
             defer { collectionView.refreshControl?.endRefreshing() }
             do {
-                let thread = try await AppEnvironment.shared.api.thread(id: tweetID)
+                let thread = try await fetchPage(nil, sort)
+                guard asked == epoch else { return }
                 guard let focal = thread.focal ?? knownFocal else {
                     hideLoading()
                     emptyState.isHidden = false
@@ -503,25 +668,21 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
                 }
                 hideLoading()
                 focalID = focal.restID
-                replyOrder = []
                 for tweet in thread.ancestors + [focal] {
                     tweetsByID[tweet.restID] = tweet
                 }
                 ancestorOrder = uniqued(thread.ancestors.map(\.restID)).filter { $0 != focal.restID }
-                let excluded = Set(ancestorOrder + [focal.restID])
-                for reply in thread.replies
-                where !excluded.contains(reply.restID) && !replyOrder.contains(reply.restID)
-                    && !TimelineViewModel.wasDeleted(reply.restID) {
-                    tweetsByID[reply.restID] = reply
-                    replyOrder.append(reply.restID)
-                }
-                cursor = thread.cursor
-                exhausted = thread.cursor == nil
+                var list = ReplyList()
+                list.append(takeIn(thread, sort: sort), cursor: thread.cursor)
+                replies = list
+                readOrders = [:]
+                shownSort = sort
                 threadLoaded = true
                 applyThread(ancestors: ancestorOrder, focal: focal.restID, reconfigureExisting: true)
                 updateFooter()
                 DispatchQueue.main.async { [weak self] in self?.revealPostedReply() }
             } catch {
+                guard asked == epoch else { return }
                 guard !didRenderFocal else {
                     AppLogger.shared.warn("thread load failed (focal already shown): \(error)", category: .thread)
                     repliesFailure = "Couldn't load replies"
@@ -559,10 +720,10 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     /// focal is level 1, a reply-to-a-reply level 2, and so on, so the structure
     /// reads at a glance. Ancestors and the focal stay flush (level 0).
     private func indentLevel(for id: String) -> Int {
-        guard replyOrder.contains(id), let tweet = tweetsByID[id] else { return 0 }
+        guard replyIDs.contains(id), let tweet = tweetsByID[id] else { return 0 }
         var level = 1
         var current = tweet.inReplyToTweetID
-        while let parent = current, parent != focalID, replyOrder.contains(parent), level < 5 {
+        while let parent = current, parent != focalID, replyIDs.contains(parent), level < 5 {
             level += 1
             current = tweetsByID[parent]?.inReplyToTweetID
         }
@@ -592,7 +753,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         snapshot.appendSections([.ancestors, .focal, .replies])
         snapshot.appendItems(ancestors, toSection: .ancestors)
         snapshot.appendItems([focal], toSection: .focal)
-        snapshot.appendItems(displayedReplies(), toSection: .replies)
+        snapshot.appendItems(replies.ids, toSection: .replies)
         if reconfigureExisting {
             let stale = ThreadRowState.stale(
                 among: snapshot.itemIdentifiers.filter(alreadyShown.contains),
@@ -725,67 +886,33 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         collectionView.setContentOffset(CGPoint(x: 0, y: target), animated: false)
     }
 
-    private func loadMore() {
-        guard !loadingMore, !exhausted, repliesFailure == nil, threadLoaded, let cursor else { return }
+    /// The next page of the order on screen, added under what is there.
+    func loadMore() {
+        guard !loadingMore, !isReordering, !replies.isComplete, repliesFailure == nil, threadLoaded,
+              let cursor = replies.cursor else { return }
         loadingMore = true
         updateFooter()
+        let asked = epoch
+        let sort = shownSort
         Task {
-            defer { loadingMore = false; updateFooter() }
             do {
-                let page = try await AppEnvironment.shared.api.thread(id: tweetID, cursor: cursor)
-                var added = false
-                let excluded = Set(ancestorOrder + [focalID].compactMap { $0 })
-                for reply in page.replies
-                where !excluded.contains(reply.restID) && !replyOrder.contains(reply.restID)
-                    && !TimelineViewModel.wasDeleted(reply.restID) {
-                    tweetsByID[reply.restID] = reply
-                    replyOrder.append(reply.restID)
-                    added = true
-                }
-                self.cursor = page.cursor
-                if page.cursor == nil || !added { exhausted = true }
-                let anchor = replySort != .conversation ? visibleReplyAnchor() : nil
+                let page = try await fetchPage(cursor, sort)
+                guard asked == epoch else { return }
+                let before = replies.ids.count
+                replies.append(takeIn(page, sort: sort), cursor: page.cursor)
                 var snapshot = dataSource.snapshot()
-                snapshot.deleteSections([.replies])
-                snapshot.appendSections([.replies])
-                snapshot.appendItems(displayedReplies(), toSection: .replies)
-                await dataSource.apply(snapshot, animatingDifferences: anchor == nil)
-                if let anchor { restoreAnchor(anchor) }
+                snapshot.appendItems(Array(replies.ids[before...]), toSection: .replies)
+                await dataSource.apply(snapshot, animatingDifferences: true)
             } catch {
+                guard asked == epoch else { return }
                 AppLogger.shared.warn("thread loadMore failed: \(error)", category: .thread)
                 repliesFailure = "Couldn't load more replies"
                 failedLoadWasReload = false
             }
+            guard asked == epoch else { return }
+            loadingMore = false
+            updateFooter()
         }
-    }
-
-    /// The first cell whose bottom edge sits below the viewport top, plus its
-    /// on-screen Y — a stable scroll anchor. Under a non-conversation reply sort
-    /// a `loadMore` page can slot rows *above* the viewport (a highly-liked
-    /// late-page reply), so without this the visible rows shove down mid-read;
-    /// capturing and restoring the anchor keeps the reader's position fixed
-    /// (the reason `applyThread` pins the focal on prepend).
-    private func visibleReplyAnchor() -> (id: String, screenY: CGFloat)? {
-        let offset = collectionView.contentOffset.y
-        let visible = collectionView.indexPathsForVisibleItems.sorted()
-        for indexPath in visible {
-            guard let id = dataSource.itemIdentifier(for: indexPath),
-                  let attributes = collectionView.layoutAttributesForItem(at: indexPath) else { continue }
-            if attributes.frame.maxY > offset {
-                return (id, attributes.frame.minY - offset)
-            }
-        }
-        return nil
-    }
-
-    private func restoreAnchor(_ anchor: (id: String, screenY: CGFloat)) {
-        collectionView.layoutIfNeeded()
-        guard let indexPath = dataSource.indexPath(for: anchor.id),
-              let attributes = collectionView.layoutAttributesForItem(at: indexPath) else { return }
-        let maxOffset = max(topOffset, collectionView.contentSize.height
-            - collectionView.bounds.height + collectionView.adjustedContentInset.bottom)
-        let target = min(max(topOffset, attributes.frame.minY - anchor.screenY), maxOffset)
-        collectionView.setContentOffset(CGPoint(x: 0, y: target), animated: false)
     }
 
     private func replyToFocal() {
@@ -920,7 +1047,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     /// (focal + loaded replies, ancestors when the asked tweet is a reply).
     func askMenu(for tweet: Tweet) -> UIMenu {
         UIMenu(title: "Ask", image: DesignSystem.icon("sparkles"),
-               children: AskConversationViewController.presets(hasReplies: !replyOrder.isEmpty).map { preset in
+               children: AskConversationViewController.presets(hasReplies: !replies.ids.isEmpty).map { preset in
             UIAction(title: preset.label) { [weak self] _ in
                 self?.presentAsk(about: tweet, prompt: preset.prompt)
             }
@@ -945,7 +1072,7 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
     private func askContext(for tweet: Tweet) -> AskConversationViewController.Context {
         let ancestorTweets = ancestorOrder.compactMap { tweetsByID[$0] }
         let directChildren: (String) -> [Tweet] = { [self] parentID in
-            replyOrder.compactMap { tweetsByID[$0] }.filter { $0.inReplyToTweetID == parentID }
+            replies.ids.compactMap { tweetsByID[$0] }.filter { $0.inReplyToTweetID == parentID }
         }
         guard tweet.restID != focalID else {
             return .init(tweet: tweet, ancestors: ancestorTweets, siblings: [],
@@ -1046,8 +1173,9 @@ extension ThreadViewController: UICollectionViewDelegate {
     }
 
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        guard let id = dataSource.itemIdentifier(for: indexPath),
-              displayedReplies().suffix(4).contains(id) else { return }
+        guard indexPath.section == Section.replies.rawValue else { return }
+        if isReordering { cell.contentView.alpha = Self.steppedBackAlpha }
+        guard indexPath.item >= replies.ids.count - 4 else { return }
         loadMore()
     }
 
@@ -1103,3 +1231,22 @@ extension ThreadViewController: DetailDockProviding {
         focalID.flatMap { tweetsByID[$0] }
     }
 }
+
+#if DEBUG
+extension ThreadViewController {
+    /// Screenshot-QA hook (`UNRAGER_SCREEN=thread:<id>:newest:800`): once the
+    /// thread is up, picks each named order and scrolls to each number of
+    /// points in turn, three seconds apart.
+    func debugRun(_ steps: [String]) {
+        for (index, step) in steps.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3 * Double(index + 1)) { [weak self] in
+                guard let self else { return }
+                if let sort = ReplySort(rawValue: step) { chooseSort(sort) }
+                if let points = Double(step) {
+                    collectionView.setContentOffset(CGPoint(x: 0, y: points), animated: true)
+                }
+            }
+        }
+    }
+}
+#endif

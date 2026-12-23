@@ -104,8 +104,11 @@ public final class APIClient: Sendable {
         try await get("api/article/\(pathSegment(tweetID))", as: ArticleView.self)
     }
 
-    public func thread(id: String, cursor: String? = nil) async throws -> ThreadView {
+    /// One page of the conversation around a post, its replies in `sort` order.
+    /// A cursor belongs to the order it was handed out under.
+    public func thread(id: String, cursor: String? = nil, sort: ReplySort = .top) async throws -> ThreadView {
         var query: [URLQueryItem] = []
+        if sort != .top { query.append(URLQueryItem(name: "sort", value: sort.rawValue)) }
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
         return try await get("api/thread/\(pathSegment(id))", query: query, as: ThreadView.self)
     }

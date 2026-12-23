@@ -204,7 +204,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 }
                 if parts.count > 2, parts[2] == "block" { profile.debugRequestBlock() }
             case "thread" where parts.count > 1:
-                homeNav()?.pushViewController(ThreadViewController(tweetID: parts[1]), animated: false)
+                let thread = ThreadViewController(tweetID: parts[1])
+                homeNav()?.pushViewController(thread, animated: false)
+                thread.debugRun(Array(parts.dropFirst(2)))
             case "article" where parts.count > 1:
                 let reader = ArticleViewController(tweetID: parts[1])
                 reader.debugSteps = Array(parts.dropFirst(2))

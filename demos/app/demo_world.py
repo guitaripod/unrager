@@ -257,7 +257,7 @@ def lab_dims(name: str) -> tuple[int, int]:
 
 def lab_posts() -> list:
     """One post per case in the media lab: every aspect ratio alone, photo groups
-    of two to five, clips, a link card, a Space link, a quote of a tall photo and
+    of two to five, clips, photos and clips in one post, a link card, a Space link, a quote of a tall photo and
     a chain of quotes three layers deep."""
     def photos(*sizes):
         seen: dict[str, int] = {}
@@ -290,6 +290,10 @@ def lab_posts() -> list:
         ("16:9 clip", ("video", "vlab_1280x720")), ("9:16 clip", ("video", "vlab_720x1280")),
         ("1:1 clip", ("video", "vlab_720x720")), ("4:5 clip", ("video", "vlab_864x1080")),
         ("21:9 clip", ("video", "vlab_1260x540")), ("9:16 GIF", ("gif", "vlab_720x1280")),
+        ("photo + clip", ("mixed", [photos("1600x1200"), ("video", "vlab_1280x720")])),
+        ("9:16 clip + three photos", ("mixed", [("video", "vlab_720x1280"), photos("1600x1200", "1080x1080", "1200x1600")])),
+        ("two clips", ("mixed", [("video", "vlab_1280x720"), ("video", "vlab_720x720")])),
+        ("GIF + two photos", ("mixed", [("gif", "vlab_720x720"), photos("1600x1200", "1000x3000")])),
         ("1.91:1 link card", ("card", {"cover": "lab_1200x628", "title": "A link with a wide cover image",
                                        "description": "The cover is drawn whole, whatever its shape.",
                                        "domain": "example.com", "target": "https://example.com/a"})),
@@ -298,6 +302,8 @@ def lab_posts() -> list:
     for i, (title, media) in enumerate(cases):
         posts.append((f"m{i:02d}", "medialab", 5 + i * 2, f"{title}", media, counts, {}))
     posts.append(("m90", "medialab", 90, "quoting a 1:3 long screenshot", None, counts, {"quote": "m12"}))
+    posts.append(("m96", "medialab", 95, "quoting a photo and a clip", None, counts,
+                  {"quote": next(p[0] for p in posts if p[3] == "photo + clip")}))
     posts.append(("m91", "medialab", 3, "", ("space", "1OxwbnaOppPJB"), counts, {}))
     posts.append(("m92", "medialab", 120, "the quote at the bottom, with a photo", photos("1600x1200"), counts, {}))
     posts.append(("m93", "medialab", 110, "a quote of it", None, counts, {"quote": "m92"}))
@@ -421,6 +427,8 @@ class World:
         if spec is None:
             return []
         kind, value = spec
+        if kind == "mixed":
+            return [item for part in value for item in self._media(part, tweet_key)]
         if kind == "photos":
             out = []
             for name in value:

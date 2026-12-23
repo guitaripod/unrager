@@ -37,7 +37,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def serve() -> http.server.ThreadingHTTPServer:
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), partial(Quiet, directory=str(HERE)))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -52,7 +52,7 @@ def open_page(p):
         ignore_default_args=["--disable-dev-shm-usage"],
     )
     page = browser.new_page(viewport={"width": SIZE, "height": SIZE}, device_scale_factor=1)
-    page.goto(f"http://127.0.0.1:{PORT}/release.html", wait_until="networkidle")
+    page.goto(f"http://127.0.0.1:{PORT}/demos/release/release.html", wait_until="networkidle")
     page.wait_for_function("window.__ready === true")
     return browser, page
 

@@ -1,4 +1,7 @@
 <p align="center">
+  <img src="assets/logo.png" alt="" width="128" height="128">
+</p>
+<p align="center">
   <h1 align="center">unrager</h1>
   <p align="center">
     Take the rage out of your x.com timeline.<br>

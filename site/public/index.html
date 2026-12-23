@@ -21,7 +21,8 @@
   <meta name="twitter:description" content="A browser extension that removes rage-bait from your x.com timeline, judged by a model running on your own computer.">
   <meta name="twitter:image" content="https://unrager.com/og.png">
 
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%220.5%22%20y%3D%220.5%22%20width%3D%2231%22%20height%3D%2231%22%20rx%3D%227%22%20fill%3D%22%231B6B80%22%2F%3E%3Cpath%20d%3D%22M5%2016.5%20Q7.4%203.5%209.8%2016.5%20Q12%2026.5%2014.2%2016.5%20Q15.6%2011%2017%2016.5%20L27%2016.5%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:wght,CASL,MONO@300..900,0..1,0..1&display=swap">
@@ -30,7 +31,7 @@
 <body>
   <header class="top wrap">
     <a class="brand" href="/" aria-label="unrager home">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="0.5" y="0.5" width="31" height="31" rx="7"/><path d="M5 16.5 Q7.4 3.5 9.8 16.5 Q12 26.5 14.2 16.5 Q15.6 11 17 16.5 L27 16.5"/></svg>
+      <img class="mark" src="/icon.svg" alt="">
       <span>unrager</span>
     </a>
     <nav class="top-links" aria-label="Site">
@@ -58,7 +59,7 @@
             <span class="lights"><i></i><i></i><i></i></span>
             <span class="address">x.com/home</span>
             <span class="ext" title="unrager">
-              <svg class="mark" viewBox="0 0 32 32"><rect x="0.5" y="0.5" width="31" height="31" rx="7"/><path d="M5 16.5 Q7.4 3.5 9.8 16.5 Q12 26.5 14.2 16.5 Q15.6 11 17 16.5 L27 16.5"/></svg>
+              <img class="mark" src="/icon.svg" alt="">
               <b class="badge" id="demo-badge" hidden>0</b>
             </span>
           </div>
@@ -163,7 +164,7 @@ timeout_seconds = 120</code></pre>
         <p>Curious what it caught? <b>Show hidden posts</b> brings them back, dimmed and labelled with the rule that caught each one. <b>Show this post</b> keeps one for good, and right-clicking any post hides it by hand.</p>
       </div>
       <figure class="popup-mock" aria-label="The extension's popup: 12 posts hidden, 148 checked, the filter set to balanced, and the topics that get hidden with how many posts each one hid">
-        <div class="pm-top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="0.5" y="0.5" width="31" height="31" rx="7"/><path d="M5 16.5 Q7.4 3.5 9.8 16.5 Q12 26.5 14.2 16.5 Q15.6 11 17 16.5 L27 16.5"/></svg><b>unrager</b></div>
+        <div class="pm-top"><img class="mark" src="/icon.svg" alt=""><b>unrager</b></div>
         <div class="pm-status">
           <p class="pm-headline">12 posts hidden</p>
           <p class="pm-detail">148 posts checked on this tab.</p>

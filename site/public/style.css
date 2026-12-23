@@ -133,18 +133,6 @@ kbd {
   padding-inline: var(--gutter);
 }
 
-.mark rect {
-  fill: var(--tide);
-}
-
-.mark path {
-  fill: none;
-  stroke: var(--tide-ink);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .top {
   display: flex;
   align-items: center;

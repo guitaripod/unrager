@@ -97,9 +97,7 @@ body { width: 1080px; height: 1080px; overflow: hidden; }
 .omni .host { color: #e8eaed; }
 .omni .path { color: #9aa0a6; }
 .ext { position: relative; width: 22px; height: 22px; flex: none; }
-.ext svg.mark { width: 22px; height: 22px; stroke: none; }
-.mark rect { fill: #1f6f8b; }
-.mark path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ext .mark { width: 22px; height: 22px; display: block; }
 .badge {
   position: absolute; left: 11px; top: 11px;
   min-width: 17px; height: 13px; padding: 0 3px;
@@ -227,7 +225,6 @@ body { width: 1080px; height: 1080px; overflow: hidden; }
 .w > i { display: inline-block; font-style: normal; }
 
 #logo { position: absolute; left: 0; top: 0; width: 1080px; height: 1080px; overflow: visible; }
-#logoRect { fill: #1f6f8b; }
 #logoLine { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .lockup { position: absolute; left: 0; right: 0; text-align: center; }
 .wordmark { font-weight: 800; font-size: 118px; letter-spacing: -0.06em; line-height: 1; color: var(--ink); }
@@ -277,7 +274,7 @@ body { width: 1080px; height: 1080px; overflow: hidden; }
   </div>
   <div id="scrim"></div>
   <div id="caps"></div>
-  <svg id="logo" viewBox="0 0 1080 1080"><rect id="logoRect" rx="0" ry="0"></rect><path id="logoLine"></path></svg>
+  <svg id="logo" viewBox="0 0 1080 1080"><path id="logoLine"></path><image id="logoIcon" href="../../assets/logo.png"></image></svg>
   <div id="title"></div>
   <div id="end"></div>
   <div id="vignette"></div>
@@ -334,7 +331,7 @@ const el = (tag, cls, html) => {
 };
 const $ = (id) => document.getElementById(id);
 
-const MARK_SVG = '<svg class="mark" viewBox="0 0 32 32"><rect x="0.5" y="0.5" width="31" height="31" rx="7"></rect><path d="M5 16.5 Q7.4 3.5 9.8 16.5 Q12 26.5 14.2 16.5 Q15.6 11 17 16.5 L27 16.5"></path></svg>';
+const MARK = '<img class="mark" src="../../site/public/icon.svg" alt="">';
 const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   fwd: '<svg class="dim" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
@@ -438,7 +435,7 @@ function buildBrowser() {
     <div class="tabstrip"><div class="tab"><i class="fav"></i><span>Home / X</span><span class="close">✕</span></div><div class="newtab">+</div></div>
     <div class="toolbar">${ICON.back}${ICON.fwd}${ICON.reload}
       <div class="omni">${ICON.tune}<span><span class="host">x.com</span><span class="path">/home</span></span></div>
-      <div class="ext" id="ext">${MARK_SVG}<i class="ping" id="ping"></i><b class="badge" id="badge">0</b></div>
+      <div class="ext" id="ext">${MARK}<i class="ping" id="ping"></i><b class="badge" id="badge">0</b></div>
       ${ICON.puzzle}<i class="avatar-me"></i>${ICON.dots}
     </div>
     <div class="xpage">
@@ -475,7 +472,7 @@ function buildPopup() {
   const pop = el("div", "pop");
   pop.id = "pop";
   pop.innerHTML = `
-    <div class="pop-top">${MARK_SVG}<span class="pop-name">unrager</span></div>
+    <div class="pop-top">${MARK}<span class="pop-name">unrager</span></div>
     <div class="pop-status"><p class="pop-headline"><i></i><span>5 posts hidden</span></p><p class="pop-detail">148 posts checked on this tab.</p></div>
     <div class="pop-switches">
       <div class="pop-switch"><span>Pause filtering</span><i class="sw"><b></b></i></div>
@@ -866,23 +863,7 @@ function renderCaptions(t) {
   $("scrim").style.opacity = scrim.toFixed(3);
 }
 
-const MARK_PTS = 180;
-
-/** y of the logo's wave at viewBox x (5..27): three quadratic humps settling into a flat line. */
-function markY(vx) {
-  const segs = [
-    [5, 16.5, 7.4, 3.5, 9.8, 16.5],
-    [9.8, 16.5, 12, 26.5, 14.2, 16.5],
-    [14.2, 16.5, 15.6, 11, 17, 16.5],
-  ];
-  for (const [x0, y0, , y1, x2, y2] of segs) {
-    if (vx <= x2) {
-      const u = (vx - x0) / (x2 - x0);
-      return (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * y1 + u * u * y2;
-    }
-  }
-  return 16.5;
-}
+const LINE_PTS = 180;
 
 /** Noise level of the opening's loud feed: one step down for each rage post hidden. */
 function loudness(t) {
@@ -901,69 +882,41 @@ function noise(x, t) {
   );
 }
 
+/** The loud feed's line runs flat into the middle and becomes the icon; the end card has the icon alone. */
 function renderLogo(t) {
   const line = $("logoLine");
-  const rect = $("logoRect");
-  const titleMark = { cx: 540, cy: 392, size: 196 };
-  const endMark = { cx: 540, cy: 330, size: 150 };
+  const icon = $("logoIcon");
   const hook = { x0: 616, x1: 1012, y: 98 };
   const inTitle = t < T.endIn;
-  const m = inTitle ? titleMark : endMark;
-  const k = m.size / 32;
-  const mx0 = m.cx - m.size / 2 + 5 * k;
-  const mx1 = m.cx - m.size / 2 + 27 * k;
+  const m = inTitle ? { cx: 540, cy: 392, size: 212 } : { cx: 540, cy: 330, size: 172 };
+  const arrive = inTitle
+    ? ease(t, T.titleIn + 0.38, T.titleIn + 0.76, "outBack")
+    : ease(t, T.endIn + 0.12, T.endIn + 0.52, "outBack");
+  const fade = inTitle
+    ? 1 - ease(t, T.titleOut, T.titleOut + 0.3, "in")
+    : ease(t, T.endIn + 0.05, T.endIn + 0.25);
+  const size = m.size * lerp(0.4, 1, arrive);
+  icon.setAttribute("x", (m.cx - size / 2).toFixed(2));
+  icon.setAttribute("y", (m.cy - size / 2).toFixed(2));
+  icon.setAttribute("width", size.toFixed(2));
+  icon.setAttribute("height", size.toFixed(2));
+  icon.style.opacity = (clamp(arrive * 1.4) * fade).toFixed(3);
+
   const move = ease(t, T.titleIn + 0.02, T.titleIn + 0.5, "inOutQuint");
-  let shape;
-  let fade;
-  let x0;
-  let x1;
-  let yBase;
-  let amp = 0;
-  let squareIn;
-  let width;
-  let color;
-  if (inTitle) {
-    shape = ease(t, T.titleIn + 0.36, T.titleIn + 0.82, "outBack");
-    squareIn = ease(t, T.titleIn + 0.38, T.titleIn + 0.76, "outBack");
-    fade = 1 - ease(t, T.titleOut, T.titleOut + 0.3, "in");
-    x0 = lerp(hook.x0, mx0, move);
-    x1 = lerp(hook.x1, mx1, move);
-    yBase = lerp(hook.y, m.cy - m.size / 2 + 16.5 * k, move);
-    amp = loudness(t) * (1 - move);
-    width = lerp(4, 2.6 * k, ease(t, T.titleIn + 0.3, T.titleIn + 0.7));
-    color = mix(mix(RAGE, TEAL_HI, 1 - loudness(t)), [255, 255, 255], ease(t, T.titleIn + 0.38, T.titleIn + 0.66));
-    if (t > T.titleOut + 0.3) fade = 0;
-  } else {
-    shape = ease(t, T.endIn + 0.4, T.endIn + 0.9, "outBack");
-    squareIn = ease(t, T.endIn + 0.12, T.endIn + 0.52, "outBack");
-    fade = ease(t, T.endIn + 0.05, T.endIn + 0.25);
-    x0 = mx0;
-    x1 = mx1;
-    yBase = m.cy - m.size / 2 + 16.5 * k;
-    width = 2.6 * k;
-    color = [255, 255, 255];
-  }
+  const x0 = lerp(hook.x0, m.cx - m.size * 0.34, move);
+  const x1 = lerp(hook.x1, m.cx + m.size * 0.34, move);
+  const y = lerp(hook.y, m.cy, move);
+  const amp = loudness(t) * (1 - move);
   const pts = [];
-  for (let i = 0; i < MARK_PTS; i++) {
-    const u = i / (MARK_PTS - 1);
-    const x = lerp(x0, x1, u);
-    const vx = 5 + 22 * u;
-    const markOff = (markY(vx) - 16.5) * k * shape;
-    const env = Math.pow(Math.sin(Math.PI * u), 0.7);
-    const n = noise(u, t) * 40 * amp * env;
-    pts.push(`${x.toFixed(2)},${(yBase + markOff + n).toFixed(2)}`);
+  for (let i = 0; i < LINE_PTS; i++) {
+    const u = i / (LINE_PTS - 1);
+    const n = noise(u, t) * 40 * amp * Math.pow(Math.sin(Math.PI * u), 0.7);
+    pts.push(`${lerp(x0, x1, u).toFixed(2)},${(y + n).toFixed(2)}`);
   }
   line.setAttribute("d", `M${pts.join(" L")}`);
-  line.style.stroke = rgb(color);
-  line.style.strokeWidth = width.toFixed(2);
-  line.style.opacity = fade.toFixed(3);
-  const size = m.size * lerp(0.4, 1, squareIn);
-  rect.setAttribute("x", (m.cx - size / 2).toFixed(2));
-  rect.setAttribute("y", (m.cy - size / 2).toFixed(2));
-  rect.setAttribute("width", size.toFixed(2));
-  rect.setAttribute("height", size.toFixed(2));
-  rect.setAttribute("rx", (size * 7 / 32).toFixed(2));
-  rect.style.opacity = (clamp(squareIn * 1.4) * fade).toFixed(3);
+  line.style.stroke = rgb(mix(RAGE, TEAL_HI, 1 - loudness(t)));
+  line.style.strokeWidth = lerp(4, 12, ease(t, T.titleIn + 0.3, T.titleIn + 0.5)).toFixed(2);
+  line.style.opacity = inTitle ? (1 - ease(t, T.titleIn + 0.4, T.titleIn + 0.56)).toFixed(3) : "0";
 }
 
 function buildTitle() {
@@ -1101,7 +1054,7 @@ function buildLocal() {
     <div id="localBox"><span class="tag">your computer</span>
       <div class="lnode" id="ln0" style="left: 44px">${browser}<b>x.com in<br>your browser</b></div>
       <div id="la0" style="position:absolute; left: 294px; top: 0">${arrow}</div>
-      <div class="lnode" id="ln1" style="left: 351px"><svg viewBox="0 0 32 32" class="mark" style="width:86px;height:86px">${MARK_SVG.slice(MARK_SVG.indexOf(">") + 1, -6)}</svg><b>unrager</b></div>
+      <div class="lnode" id="ln1" style="left: 351px"><svg viewBox="0 0 32 32" class="mark" style="width:86px;height:86px">${MARK.slice(MARK.indexOf(">") + 1, -6)}</svg><b>unrager</b></div>
       <div id="la1" style="position:absolute; left: 601px; top: 0">${arrow}</div>
       <div class="lnode" id="ln2" style="left: 658px">${chip}<b>a 2.5 GB<br>model</b></div>
     </div>

@@ -14,7 +14,8 @@ private final class ScriptedThread {
 
     init(replyCount: Int = 50) throws {
         controller = ThreadViewController(tweet: try Self.tweet("focal", to: nil, replyCount: replyCount))
-        controller.fetchPage = { [unowned self] cursor, sort in
+        controller.fetchPage = { [weak self] cursor, sort in
+            guard let self else { throw CancellationError() }
             let key = [sort.rawValue, cursor].compactMap { $0 }.joined(separator: "+")
             asked.append(key)
             guard let answer = answers[key] else { throw URLError(.badServerResponse) }

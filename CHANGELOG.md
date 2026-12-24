@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **A pinned post keeps its "Pinned" line when a profile opens from memory.** The line only showed the first time, before the app had the posts saved.
+
 ## [0.35.0] — 2026-12-23
 
 - **The terminal client's For You background is in the downloads and on crates.io.** Every copy built by the release carried a placeholder in place of the picture, so only a build from the repository showed it.

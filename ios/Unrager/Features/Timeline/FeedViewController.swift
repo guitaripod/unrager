@@ -16,6 +16,8 @@ class FeedViewController: UIViewController, TweetActionHandling {
     private var laidOutWidth: CGFloat = 0
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var tweetsByID: [String: Tweet] = [:]
+    /// The post the list last drew as pinned.
+    private var shownPinnedID: String?
     private var cancellables = Set<AnyCancellable>()
     private let emptyState = EmptyStateView()
     /// With a header on the feed (a profile), the empty and error state sits
@@ -427,8 +429,9 @@ class FeedViewController: UIViewController, TweetActionHandling {
         let stats = expandedStats.contains(id) ? "s1" : "s0"
         let body = expandedBodies.contains(id) ? "b1" : "b0"
         let images = AppSettings.imagesEnabled ? "i1" : "i0"
+        let pin = viewModel.pinnedID == id ? "p1" : "p0"
         let type = traitCollection.preferredContentSizeCategory.rawValue
-        return "\(id)|\(Int(width))|\(stats)|\(body)|\(images)|\(Int(DesignSystem.Typography.scale * 100))|\(type)"
+        return "\(id)|\(Int(width))|\(stats)|\(body)|\(images)|\(pin)|\(Int(DesignSystem.Typography.scale * 100))|\(type)"
     }
 
     private func knownGridHeight(at indexPath: IndexPath) -> CGFloat? {
@@ -995,6 +998,15 @@ class FeedViewController: UIViewController, TweetActionHandling {
         return zip(current, tweets).allSatisfy { $0 == $1.restID }
     }
 
+    /// The posts of `shown` whose "Pinned" line comes or goes with this update:
+    /// the post itself is the same, so nothing else would redraw its row.
+    private func repinned(among shown: [String: Tweet]) -> [String] {
+        let previous = shownPinnedID
+        shownPinnedID = viewModel.pinnedID
+        guard previous != shownPinnedID else { return [] }
+        return [previous, shownPinnedID].compactMap { $0 }.filter { shown[$0] != nil }
+    }
+
     /// Applies `tweets` to the list. Once the user has scrolled into it, their
     /// viewport is held still across the update: the topmost visible tweet is
     /// the anchor, the snapshot applies without animation, and the anchor's
@@ -1009,6 +1021,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
             }
             shown[tweet.restID] = tweet
         }
+        changed += repinned(among: shown).filter { tweetsByID[$0] != nil && !changed.contains($0) }
         tweetsByID = shown
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])

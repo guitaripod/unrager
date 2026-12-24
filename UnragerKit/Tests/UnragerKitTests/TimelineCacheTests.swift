@@ -26,6 +26,17 @@ struct TimelineCacheTests {
             [.modificationDate: Date().addingTimeInterval(-seconds)], ofItemAtPath: url.path)
     }
 
+    @Test("A profile's pinned post is remembered as pinned, and a snapshot without one says so")
+    func remembersPinned() async {
+        let cache = TimelineCache(directory: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        cache.save([tweet("9"), tweet("1")], pinnedID: "9", key: "user")
+        #expect(await cache.load(key: "user")?.pinnedID == "9")
+        cache.save([tweet("1")], key: "user")
+        let loaded = await cache.load(key: "user")
+        #expect(loaded != nil && loaded?.pinnedID == nil)
+    }
+
     @Test("A save seeds the next load, a newer save replaces it, an empty save clears it")
     func seedsAndRevalidates() async {
         let cache = TimelineCache(directory: directory)

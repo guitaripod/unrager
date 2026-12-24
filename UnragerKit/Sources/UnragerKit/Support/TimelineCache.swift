@@ -32,6 +32,9 @@ public final class TimelineCache: Sendable {
     private struct Entry: Codable {
         let savedAt: Date
         let tweets: [Tweet]
+        /// The post a profile pins to its top, so a list painted from the
+        /// snapshot marks it as the fresh one does.
+        var pinnedID: String?
     }
 
     public convenience init() {
@@ -57,14 +60,14 @@ public final class TimelineCache: Sendable {
     /// undecodable, or older than `maxSeedAge` (an undecodable or expired file
     /// is deleted); every failure is silent so a bad cache never blocks the
     /// feed.
-    public func load(key: String) async -> (tweets: [Tweet], age: TimeInterval)? {
+    public func load(key: String) async -> (tweets: [Tweet], pinnedID: String?, age: TimeInterval)? {
         guard let url = fileURL(for: key) else { return nil }
         return await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: Self.read(url)) }
         }
     }
 
-    private static func read(_ url: URL) -> (tweets: [Tweet], age: TimeInterval)? {
+    private static func read(_ url: URL) -> (tweets: [Tweet], pinnedID: String?, age: TimeInterval)? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         guard let entry = try? UnragerJSON.decoder.decode(Entry.self, from: data) else {
             try? FileManager.default.removeItem(at: url)
@@ -76,13 +79,13 @@ public final class TimelineCache: Sendable {
             return nil
         }
         guard !entry.tweets.isEmpty else { return nil }
-        return (entry.tweets, age)
+        return (entry.tweets, entry.pinnedID, age)
     }
 
     /// Overwrites the snapshot for `key` with the most recent `entryCap` tweets,
     /// then prunes the directory. An empty array clears the entry. Writes happen
     /// off-caller on a utility queue; failures are swallowed.
-    public func save(_ tweets: [Tweet], key: String) {
+    public func save(_ tweets: [Tweet], pinnedID: String? = nil, key: String) {
         guard let url = fileURL(for: key) else { return }
         let capped = Array(tweets.prefix(Self.entryCap))
         queue.async {
@@ -90,7 +93,7 @@ public final class TimelineCache: Sendable {
                 try? FileManager.default.removeItem(at: url)
                 return
             }
-            let entry = Entry(savedAt: Date(), tweets: capped)
+            let entry = Entry(savedAt: Date(), tweets: capped, pinnedID: pinnedID)
             guard let data = try? UnragerJSON.encoder.encode(entry) else { return }
             try? data.write(to: url, options: .atomic)
             self.prune()

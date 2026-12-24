@@ -275,6 +275,7 @@ final class TimelineViewModel {
                   let self, self.tweets.value.isEmpty, !self.hasLoadedOnce, self.cacheKey == key else { return }
             let seed = cached.tweets.filter { !Self.wasDeleted($0.restID) }
             guard !seed.isEmpty else { return }
+            self.pinnedID = cached.pinnedID
             self.tweets.send(seed)
             AppLogger.shared.debug("seeded \(seed.count) cached tweets for \(key)", category: .timeline)
         }
@@ -291,12 +292,11 @@ final class TimelineViewModel {
     /// reset. Only primary feeds (those with a `cacheKey`) persist.
     private func persistCache(_ tweets: [Tweet]) {
         guard let key = cacheKey else { return }
-        TimelineCache.shared.save(tweets, key: key)
+        TimelineCache.shared.save(tweets, pinnedID: pinnedID, key: key)
     }
 
     private func reset() {
         cursor = nil
-        pinnedID = nil
         exhaustion.reset()
         hasLoadedOnce = false
         readIDs.removeAll()

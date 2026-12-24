@@ -134,15 +134,16 @@ pub fn parse_profile_result(node: &Value) -> Option<User> {
         .pointer("/legacy/description")
         .or_else(|| node.pointer("/profile_bio/description"))
         .and_then(Value::as_str)
-        .map(|bio| expand_links(bio, node.pointer("/legacy/entities/description/urls")))
+        .map(|bio| expand_links(bio, profile_links(node, "description")))
         .and_then(non_empty);
     user.location = node
         .pointer("/location/location")
         .or_else(|| node.pointer("/legacy/location"))
         .and_then(Value::as_str)
         .and_then(|s| non_empty(s.trim().to_string()));
-    user.website = node
-        .pointer("/legacy/entities/url/urls/0/expanded_url")
+    user.website = profile_links(node, "url")
+        .and_then(|urls| urls.pointer("/0/expanded_url"))
+        .or_else(|| node.pointer("/website/url"))
         .and_then(Value::as_str)
         .and_then(|s| non_empty(s.to_string()));
     user.joined_at = node
@@ -165,12 +166,19 @@ pub fn parse_profile_result(node: &Value) -> Option<User> {
     Some(user)
 }
 
+/// The real addresses behind the t.co links in a profile's bio
+/// (`description`) or website (`url`), from wherever X keeps them now.
+fn profile_links<'a>(node: &'a Value, field: &str) -> Option<&'a Value> {
+    node.pointer(&format!("/legacy/entities/{field}/urls"))
+        .or_else(|| node.pointer(&format!("/profile_bio/entities/{field}/urls")))
+}
+
 fn non_empty(s: String) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
 /// A bio's links arrive as t.co short links, with the real address beside
-/// them in `entities.description.urls`.
+/// them in the entities' `description.urls`.
 fn expand_links(text: &str, urls: Option<&Value>) -> String {
     let mut out = crate::parse::tweet::decode_html_entities(text);
     for u in urls.and_then(Value::as_array).into_iter().flatten() {
@@ -454,15 +462,47 @@ mod tests {
             "location": { "location": "Turku" },
             "privacy": { "protected": false },
             "relationship_perspectives": { "following": true, "muting": true, "blocking": false },
-            "profile_bio": { "description": "hello" },
-            "legacy": {}
+            "profile_bio": {
+                "description": "hello https://t.co/abc",
+                "entities": {
+                    "description": { "urls": [
+                        { "url": "https://t.co/abc", "expanded_url": "https://bob.example/blog", "display_url": "bob.example/blog" }
+                    ] },
+                    "url": { "urls": [
+                        { "url": "https://t.co/xyz", "expanded_url": "https://bob.example", "display_url": "bob.example" }
+                    ] }
+                }
+            },
+            "website": { "url": "https://t.co/xyz" }
         });
         let user = parse_profile_result(&node).unwrap();
-        assert_eq!(user.description.as_deref(), Some("hello"));
+        assert_eq!(
+            user.description.as_deref(),
+            Some("hello https://bob.example/blog")
+        );
+        assert_eq!(user.website.as_deref(), Some("https://bob.example"));
         assert_eq!(user.location.as_deref(), Some("Turku"));
         assert_eq!(user.joined_at.as_deref(), Some("2018-10-10T20:19:24Z"));
         assert!(!user.protected);
         assert_eq!((user.muting, user.blocking), (Some(true), Some(false)));
+    }
+
+    #[test]
+    fn a_website_without_its_real_address_keeps_the_short_one_and_an_empty_one_is_none() {
+        let with = |url: &str| {
+            json!({
+                "rest_id": "7",
+                "core": { "screen_name": "bob", "name": "Bob" },
+                "profile_bio": { "description": "hi", "entities": { "description": {} } },
+                "website": { "url": url }
+            })
+        };
+        let website = |url| parse_profile_result(&with(url)).unwrap().website;
+        assert_eq!(
+            website("https://t.co/xyz").as_deref(),
+            Some("https://t.co/xyz")
+        );
+        assert_eq!(website(""), None);
     }
 
     #[test]

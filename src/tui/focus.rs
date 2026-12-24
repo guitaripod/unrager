@@ -130,6 +130,7 @@ impl TweetDetail {
             ReplySortOrder::Newest => self
                 .replies
                 .sort_by_key(|t| std::cmp::Reverse(t.created_at)),
+            ReplySortOrder::Oldest => self.replies.sort_by_key(|t| t.created_at),
             ReplySortOrder::Likes => self
                 .replies
                 .sort_by_key(|t| std::cmp::Reverse(t.like_count)),

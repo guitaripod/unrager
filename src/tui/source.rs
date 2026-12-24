@@ -310,13 +310,14 @@ fn show_pinned_first(page: &mut TimelinePage) {
 }
 
 /// Orders a profile's post list per `order`. `Newest` keeps the incoming
-/// order untouched (X's newest-first, pinned post first); every metric mode
-/// sorts all posts descending, stable on ties. `Views` falls back to
-/// likeCount when viewCount is nil.
+/// order untouched (X's newest-first, pinned post first); `Oldest` sorts all
+/// posts oldest-first; every metric mode sorts all posts descending, stable
+/// on ties. `Views` falls back to likeCount when viewCount is nil.
 pub(super) fn sort_profile_posts(tweets: &[Tweet], order: ReplySortOrder) -> Vec<Tweet> {
     let mut sorted = tweets.to_vec();
     match order {
         ReplySortOrder::Newest => {}
+        ReplySortOrder::Oldest => sorted.sort_by_key(|t| t.created_at),
         ReplySortOrder::Likes => sorted.sort_by_key(|t| std::cmp::Reverse(t.like_count)),
         ReplySortOrder::Replies => sorted.sort_by_key(|t| std::cmp::Reverse(t.reply_count)),
         ReplySortOrder::Retweets => sorted.sort_by_key(|t| std::cmp::Reverse(t.retweet_count)),
@@ -537,6 +538,21 @@ mod tests {
         assert_eq!(
             ids(&sort_profile_posts(&posts, ReplySortOrder::Newest)),
             ["p", "m", "n"]
+        );
+    }
+
+    #[test]
+    fn oldest_sorts_ascending_regardless_of_pinned() {
+        let mut pinned = post("p", 1, 0, 0, None);
+        pinned.created_at = chrono::Utc::now() - chrono::Duration::hours(1);
+        let mut newest = post("n", 2, 0, 0, None);
+        newest.created_at = chrono::Utc::now();
+        let mut oldest = post("o", 3, 0, 0, None);
+        oldest.created_at = chrono::Utc::now() - chrono::Duration::hours(3);
+        let posts = vec![pinned, newest, oldest];
+        assert_eq!(
+            ids(&sort_profile_posts(&posts, ReplySortOrder::Oldest)),
+            ["o", "p", "n"]
         );
     }
 }

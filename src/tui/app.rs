@@ -86,6 +86,7 @@ pub enum FeedMode {
 pub enum ReplySortOrder {
     #[default]
     Newest,
+    Oldest,
     Likes,
     Replies,
     Retweets,
@@ -95,7 +96,8 @@ pub enum ReplySortOrder {
 impl ReplySortOrder {
     pub fn cycle(self) -> Self {
         match self {
-            Self::Newest => Self::Likes,
+            Self::Newest => Self::Oldest,
+            Self::Oldest => Self::Likes,
             Self::Likes => Self::Replies,
             Self::Replies => Self::Retweets,
             Self::Retweets => Self::Views,
@@ -106,6 +108,7 @@ impl ReplySortOrder {
     pub fn label(self) -> &'static str {
         match self {
             Self::Newest => "newest",
+            Self::Oldest => "oldest",
             Self::Likes => "likes",
             Self::Replies => "replies",
             Self::Retweets => "retweets",

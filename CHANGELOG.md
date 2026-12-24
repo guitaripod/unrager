@@ -6,9 +6,9 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
-- **A profile's Posts tab sorts by what the posts did.** The profile's menu orders the posts by newest, likes, replies, reposts or views, and the choice is remembered. A metric order sorts every post, the pinned one included; the Replies and Media tabs keep their order.
+- **A profile's Posts tab sorts by what the posts did.** The profile's menu orders the posts by newest, oldest, likes, replies, reposts or views, and the choice is remembered. A metric or oldest order sorts every post, the pinned one included; the Replies and Media tabs keep their order.
 
-- **A profile's posts sort by what they did.** Press `s` on a profile in the terminal client and the post list cycles newest, likes, replies, reposts and views; the choice survives restarts. A post with no view count sorts by its likes, and ties keep X's order.
+- **A profile's posts sort by what they did.** Press `s` on a profile in the terminal client and the post list cycles newest, oldest, likes, replies, reposts and views; the choice survives restarts. A post with no view count sorts by its likes, and ties keep X's order.
 
 - **Your own profile fits on one screen with your posts.** Your name stands beside your picture, where you are and your follower counts are one line each, and the posts begin much higher up. The Recent posts card shows a bar for each post: tap one, or press and slide along them, and the card turns to that post's views, likes, reposts, replies and the share of viewers who engaged, with a row that opens it. An old pinned post no longer counts among your last posts.
 

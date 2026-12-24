@@ -170,39 +170,52 @@ final class StandingCapsule: UIView {
     }
 }
 
-/// One line of a profile's facts as a capsule: a symbol and a few words. A link
-/// takes taps.
+/// One of a profile's facts: a symbol and a few words, in a capsule or, when
+/// `plain`, bare on a line with the others, all on one baseline whether or not
+/// there is a flag among them. A link takes taps.
 final class ProfileFactChip: UIControl {
     let fact: ProfileFact
     var onTap: ((URL) -> Void)?
 
-    init(fact: ProfileFact) {
+    private let isPlain: Bool
+
+    init(fact: ProfileFact, plain: Bool = false) {
         self.fact = fact
+        isPlain = plain
         super.init(frame: .zero)
-        backgroundColor = DesignSystem.Color.surface
+        backgroundColor = plain ? .clear : DesignSystem.Color.surface
         layer.cornerCurve = .continuous
         let color = fact.url == nil ? DesignSystem.Color.secondaryLabel : DesignSystem.Color.accent
-        let font = DesignSystem.Typography.system(13, weight: .medium)
+        let font = plain ? DesignSystem.Typography.metric() : DesignSystem.Typography.system(13, weight: .medium)
         let icon = UIImageView(image: UIImage(systemName: fact.symbol,
                                               withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small)))
         icon.tintColor = color
         icon.contentMode = .center
         icon.setContentHuggingPriority(.required, for: .horizontal)
         let label = UILabel()
-        label.attributedText = TwemojiText.attributed(fact.text, font: font, color: color)
+        let bare = plain ? fact.bare : nil
+        icon.isHidden = bare != nil
+        label.attributedText = TwemojiText.attributed(bare ?? fact.text, font: font, color: color)
         label.numberOfLines = 1
         label.lineBreakMode = .byTruncatingTail
         let stack = UIStackView(arrangedSubviews: [icon, label])
         stack.spacing = 5
-        stack.alignment = .center
+        stack.alignment = plain ? .firstBaseline : .center
         stack.isUserInteractionEnabled = false
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
-        NSLayoutConstraint.activate([
+        NSLayoutConstraint.activate(plain ? [
+            stack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+            label.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+            label.firstBaselineAnchor.constraint(equalTo: bottomAnchor, constant: font.descender),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: font.lineHeight.rounded(.up)),
+        ] : [
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 6),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -11),
+        ])
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: plain ? 0 : 10),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: plain ? 0 : -11),
         ])
         isAccessibilityElement = true
         accessibilityLabel = fact.spoken
@@ -227,6 +240,14 @@ final class ProfileFactChip: UIControl {
         didSet { alpha = isHighlighted ? 0.6 : 1 }
     }
 
+    /// A plain link is one line of small text, so it also takes the taps
+    /// around it, mostly above: the stat line under it has its own.
+    static let plainReach = UIEdgeInsets(top: -14, left: -6, bottom: -4, right: -6)
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.inset(by: isPlain ? Self.plainReach : .zero).contains(point)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.height / 2
@@ -239,7 +260,15 @@ final class ProfileFactChip: UIControl {
 final class ProfileFactsView: UIView {
     var onTapURL: ((URL) -> Void)?
 
-    private static let spacing: CGFloat = 8
+    /// Bare facts on a line instead of capsules.
+    var isPlain = false {
+        didSet {
+            guard isPlain != oldValue else { return }
+            configure(facts, force: true)
+        }
+    }
+
+    private var spacing: CGSize { isPlain ? CGSize(width: 14, height: 4) : CGSize(width: 8, height: 8) }
     private var chips: [ProfileFactChip] = []
     private var facts: [ProfileFact] = []
     private var measuredWidth: CGFloat = 0
@@ -263,7 +292,7 @@ final class ProfileFactsView: UIView {
         facts = newFacts
         chips.forEach { $0.removeFromSuperview() }
         chips = newFacts.map { fact in
-            let chip = ProfileFactChip(fact: fact)
+            let chip = ProfileFactChip(fact: fact, plain: isPlain)
             chip.onTap = { [weak self] url in self?.onTapURL?(url) }
             addSubview(chip)
             return chip
@@ -271,6 +300,10 @@ final class ProfileFactsView: UIView {
         isHidden = newFacts.isEmpty
         invalidateIntrinsicContentSize()
         setNeedsLayout()
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.inset(by: isPlain ? ProfileFactChip.plainReach : .zero).contains(point)
     }
 
     /// Lays the capsules out in rows within `width`, all as tall as the tallest
@@ -286,10 +319,10 @@ final class ProfileFactsView: UIView {
             let size = CGSize(width: min(fitted.width, width), height: rowHeight)
             if x > 0, x + size.width > width {
                 x = 0
-                y += rowHeight + Self.spacing
+                y += rowHeight + spacing.height
             }
             if apply { chip.frame = CGRect(origin: CGPoint(x: x, y: y), size: size) }
-            x += size.width + Self.spacing
+            x += size.width + spacing.width
         }
         return y + rowHeight
     }
@@ -441,6 +474,135 @@ private final class StatTile: UIControl {
         guard reveal, !UIAccessibility.isReduceMotionEnabled, window != nil else { return }
         number.alpha = 0
         UIView.animate(withDuration: 0.4, delay: delay, options: [.allowUserInteraction]) { self.number.alpha = 1 }
+    }
+}
+
+/// The followers, following and account-age figures as one line of text, for
+/// the viewer's own profile. Followers and following open their lists.
+final class ProfileStatLine: UIView {
+    var onTapFollowers: (() -> Void)?
+    var onTapFollowing: (() -> Void)?
+
+    private let followers = StatPhrase(caption: "followers", opensList: true)
+    private let following = StatPhrase(caption: "following", opensList: true)
+    private let age = StatPhrase(caption: "on X", opensList: false)
+    private let stack = UIStackView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        stack.spacing = Self.spacing
+        [followers, following, age].forEach(stack.addArrangedSubview)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+        ])
+        followers.addAction(UIAction { [weak self] _ in self?.onTapFollowers?() }, for: .touchUpInside)
+        following.addAction(UIAction { [weak self] _ in self?.onTapFollowing?() }, for: .touchUpInside)
+        followers.accessibilityHint = "Shows your followers"
+        following.accessibilityHint = "Shows the accounts you follow"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private static let spacing: CGFloat = 16
+
+    /// The phrases go one under another when a large text size leaves them no
+    /// room side by side in `width`.
+    func fit(width: CGFloat) {
+        let shown = [followers, following, age].filter { !$0.isHidden }
+        let needed = shown.map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width }.reduce(0, +)
+            + Self.spacing * CGFloat(max(shown.count - 1, 0))
+        stack.axis = needed <= width ? .horizontal : .vertical
+        stack.alignment = needed <= width ? .fill : .leading
+        stack.spacing = needed <= width ? Self.spacing : DesignSystem.Spacing.xs
+    }
+
+    /// The line is shorter than a finger, so a phrase also takes the taps
+    /// around its own words.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard !isHidden, alpha > 0.01, isUserInteractionEnabled else { return nil }
+        return [followers, following].first { $0.point(inside: convert(point, to: $0), with: event) }
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.inset(by: StatPhrase.reach).contains(point)
+    }
+
+    func applyFonts() {
+        [followers, following, age].forEach { $0.applyFonts() }
+    }
+
+    func configure(followers followerCount: Int, following followingCount: Int, joinedAt: Date?, reveal: Bool) {
+        followers.set(count: followerCount, reveal: reveal, delay: 0.18)
+        following.set(count: followingCount, reveal: reveal, delay: 0.26)
+        let tenure = joinedAt.flatMap { ProfileText.accountAge(since: $0) }
+        age.isHidden = tenure == nil
+        if let tenure { age.set(figure: tenure.figure, spoken: tenure.spoken) }
+    }
+}
+
+/// A bold figure and what it counts, on one line.
+private final class StatPhrase: UIControl {
+    private let number = CountingLabel()
+    private let caption = UILabel()
+
+    init(caption text: String, opensList: Bool) {
+        super.init(frame: .zero)
+        number.textColor = DesignSystem.Color.label
+        number.format = { Format.count($0) }
+        caption.textColor = DesignSystem.Color.secondaryLabel
+        caption.text = text
+        let stack = UIStackView(arrangedSubviews: [number, caption])
+        stack.spacing = 4
+        stack.alignment = .firstBaseline
+        stack.isUserInteractionEnabled = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        stack.pinEdges(to: self)
+        for label in [number, caption] { label.setContentCompressionResistancePriority(.required, for: .horizontal) }
+        isAccessibilityElement = true
+        accessibilityTraits = opensList ? .button : .staticText
+        isUserInteractionEnabled = opensList
+        if opensList { addPointerHighlight(shape: .rect(cornerRadius: 8)) }
+        applyFonts()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isHighlighted: Bool {
+        didSet { alpha = isHighlighted ? 0.5 : 1 }
+    }
+
+    static let reach = UIEdgeInsets(top: -8, left: -8, bottom: -14, right: -8)
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.inset(by: Self.reach).contains(point)
+    }
+
+    func applyFonts() {
+        number.font = DesignSystem.Typography.name()
+        caption.font = DesignSystem.Typography.handle()
+    }
+
+    func set(count: Int, reveal: Bool, delay: TimeInterval) {
+        if reveal {
+            number.setValue(count, from: 0, delay: delay, duration: 0.8)
+        } else {
+            number.setValue(count)
+        }
+        accessibilityLabel = "\(Format.count(count)) \(caption.text ?? "")"
+    }
+
+    func set(figure: String, spoken: String) {
+        number.format = { _ in figure }
+        number.setValue(1, animated: false)
+        accessibilityLabel = spoken
     }
 }
 

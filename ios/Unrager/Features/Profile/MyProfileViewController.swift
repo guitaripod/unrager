@@ -72,7 +72,7 @@ final class MyProfileViewController: UIViewController {
     }
 
     private func embed(handle: String) {
-        let child = ProfileViewController(handle: handle)
+        let child = ProfileViewController(handle: handle, isOwn: true)
         addChild(child)
         view.addManaged(child.view)
         child.view.pinEdges(to: view)

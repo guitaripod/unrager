@@ -8,6 +8,10 @@ import UnragerKit
 /// figures as tiles, and the tab strip. Every line an account may not have is
 /// hidden rather than left empty, so it takes no space. The first time an
 /// account appears on screen its pieces rise in one after another.
+///
+/// The viewer's own profile is the compact one: the name stands beside the
+/// picture, the facts and figures are plain lines instead of capsules and
+/// tiles, and the room goes to the Recent posts card.
 final class ProfileHeaderView: UIView {
     /// How much of the header image shows below the navigation bar at rest.
     static let bannerHeight: CGFloat = 112
@@ -22,6 +26,7 @@ final class ProfileHeaderView: UIView {
     /// board: the banner runs the window, the writing inside it does not.
     static let readingWidth: CGFloat = 680
     private let topRow = UIStackView()
+    private let topRowSpacer = UIView()
     private let actions = UIStackView()
     private let nameLabel = UILabel()
     private let handleRow = UIStackView()
@@ -41,6 +46,11 @@ final class ProfileHeaderView: UIView {
     /// wide iPad instead of stretching three words across 700 points.
     private let stripRow = UIStackView()
     private let tiles = ProfileStatTiles()
+    private let statLine = ProfileStatLine()
+    /// The name, handle and badges with their loading bar, which stand beside
+    /// the picture on the viewer's own profile and under it on anyone else's.
+    private let identity = UIStackView()
+    private let avatarRoom = UIView()
     private let separator = HairlineView()
     private let retryButton = UIButton(configuration: .tinted())
     private let retryRow = UIStackView()
@@ -78,6 +88,11 @@ final class ProfileHeaderView: UIView {
     }
 
     private var actionsPlacement = ActionsPlacement.beside
+    private var identityBesideAvatar = false
+    private lazy var topRowHeight = topRow.heightAnchor.constraint(
+        greaterThanOrEqualToConstant: ProfileAvatarView.total / 2 + 8)
+    /// How far the picture reaches into the column, with a gap after it.
+    private static let avatarReach: CGFloat = 80
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -117,6 +132,9 @@ final class ProfileHeaderView: UIView {
         tiles.onTapFollowers = { [weak self] in self?.onTapFollowers?() }
         tiles.onTapFollowing = { [weak self] in self?.onTapFollowing?() }
         tilesSkeleton.isHidden = true
+        statLine.isHidden = true
+        statLine.onTapFollowers = { [weak self] in self?.onTapFollowers?() }
+        statLine.onTapFollowing = { [weak self] in self?.onTapFollowing?() }
 
         followButton.isHidden = true
         followButton.configuration?.cornerStyle = .capsule
@@ -139,6 +157,10 @@ final class ProfileHeaderView: UIView {
         text.axis = .vertical
         text.spacing = 2
         text.setCustomSpacing(DesignSystem.Spacing.s, after: handleRow)
+        identity.axis = .vertical
+        identity.spacing = DesignSystem.Spacing.m
+        [nameSkeleton, text].forEach(identity.addArrangedSubview)
+        avatarRoom.widthAnchor.constraint(equalToConstant: Self.avatarReach).isActive = true
 
         actions.axis = .horizontal
         actions.spacing = DesignSystem.Spacing.s
@@ -146,7 +168,7 @@ final class ProfileHeaderView: UIView {
         [followButton, briefButton].forEach(actions.addArrangedSubview)
         topRow.axis = .horizontal
         topRow.alignment = .center
-        topRow.addArrangedSubview(UIView())
+        topRow.addArrangedSubview(topRowSpacer)
         topRow.addArrangedSubview(actions)
 
         var retryConfig = UIButton.Configuration.tinted()
@@ -162,7 +184,11 @@ final class ProfileHeaderView: UIView {
         for button in [followButton, briefButton, retryButton] {
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         }
-        topRow.heightAnchor.constraint(greaterThanOrEqualToConstant: ProfileAvatarView.total / 2 + 8).isActive = true
+        for button in [followButton, briefButton] {
+            button.setContentHuggingPriority(UILayoutPriority(800), for: .horizontal)
+            button.setContentCompressionResistancePriority(UILayoutPriority(900), for: .horizontal)
+        }
+        topRowHeight.isActive = true
 
         stripRow.axis = .horizontal
         stripRow.alignment = .fill
@@ -175,14 +201,12 @@ final class ProfileHeaderView: UIView {
             strip.trailingAnchor.constraint(lessThanOrEqualTo: stripRow.trailingAnchor),
         ])
 
-        [topRow, nameSkeleton, text, detailSkeleton, statusLabel, retryRow, bioLabel, factsView, tiles, tilesSkeleton,
+        [topRow, identity, detailSkeleton, statusLabel, retryRow, bioLabel, factsView, statLine, tiles, tilesSkeleton,
          insightsView, stripRow, lockedNotice].forEach(column.addArrangedSubview)
         column.axis = .vertical
         column.spacing = DesignSystem.Spacing.m
         column.alignment = .fill
-        column.setCustomSpacing(DesignSystem.Spacing.xs, after: topRow)
-        column.setCustomSpacing(DesignSystem.Spacing.m + 2, after: bioLabel)
-        column.setCustomSpacing(DesignSystem.Spacing.m + 2, after: factsView)
+        applySpacing()
         retryRow.isHidden = true
         insightsView.isHidden = true
         insightsView.onTapTop = { [weak self] id in self?.onTapTopPost?(id) }
@@ -220,6 +244,14 @@ final class ProfileHeaderView: UIView {
             cornerRadii: CGSize(width: Self.sheetRadius, height: Self.sheetRadius)).cgPath
     }
 
+    /// The compact profile's lines sit close together, with the wider gaps kept
+    /// for the card and the tab strip.
+    private func applySpacing() {
+        column.setCustomSpacing(identityBesideAvatar ? DesignSystem.Spacing.s : DesignSystem.Spacing.xs, after: topRow)
+        column.setCustomSpacing(ownProfile ? DesignSystem.Spacing.s : DesignSystem.Spacing.m + 2, after: bioLabel)
+        column.setCustomSpacing(ownProfile ? DesignSystem.Spacing.s : DesignSystem.Spacing.m + 2, after: factsView)
+    }
+
     private func configureBadges() {
         badges.axis = .horizontal
         badges.spacing = DesignSystem.Spacing.xs
@@ -249,6 +281,8 @@ final class ProfileHeaderView: UIView {
         blockedBadge.applyFonts()
         lockedNotice.applyFonts()
         tiles.applyFonts()
+        statLine.applyFonts()
+        insightsView.applyFonts()
         strip.applyFonts()
         if let user {
             configure(with: user)
@@ -302,7 +336,7 @@ final class ProfileHeaderView: UIView {
         statusLabel.isHidden = state.message == nil
         retryRow.isHidden = !state.offersRetry
         retryButton.isHidden = !state.offersRetry
-        tiles.isHidden = !loaded
+        showFigures()
         briefButton.isHidden = state.isFinal
         stripRow.isHidden = state.isFinal
         if !loaded {
@@ -322,6 +356,8 @@ final class ProfileHeaderView: UIView {
         handleLabel.text = "@\(user.handle)"
         tiles.configure(followers: user.followers, following: user.following, joinedAt: user.joinedAt,
                         reveal: revealing)
+        statLine.configure(followers: user.followers, following: user.following, joinedAt: user.joinedAt,
+                           reveal: revealing)
         let url = AppSettings.imagesEnabled ? user.avatarURL.flatMap(URL.init) : nil
         avatar.load(url: url)
         configureBio(user.bio)
@@ -330,9 +366,31 @@ final class ProfileHeaderView: UIView {
         if revealing { playReveal() }
     }
 
-    /// The account's facts with where X says it is based.
+    /// The account's facts with where X says it is based. The compact profile
+    /// leaves the join date to the figures, which give the account's age.
     private func facts(for user: User) -> [ProfileFact] {
-        ProfileText.facts(location: user.location, website: user.website, joinedAt: user.joinedAt, basedIn: basedIn)
+        ProfileText.facts(location: user.location, website: user.website,
+                          joinedAt: ownProfile ? nil : user.joinedAt, basedIn: basedIn)
+    }
+
+    /// The followers, following and age: a line on the viewer's own profile,
+    /// tiles on anyone else's.
+    private func showFigures() {
+        statLine.isHidden = !(state == .loaded && ownProfile)
+        tiles.isHidden = !(state == .loaded && !ownProfile)
+    }
+
+    /// Turns the compact look of the viewer's own profile on or off. Call it
+    /// before the account is configured, so nothing is drawn twice.
+    func setOwnProfile(_ own: Bool) {
+        guard own != ownProfile else { return }
+        ownProfile = own
+        factsView.isPlain = own
+        briefButton.configuration?.background.backgroundInsets = own
+            ? NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0) : .zero
+        showFigures()
+        applySpacing()
+        if let user { factsView.configure(facts(for: user)) }
     }
 
     /// The avatar's ring and the capsule after the handle, from how this
@@ -348,7 +406,7 @@ final class ProfileHeaderView: UIView {
     /// one above.
     private func playReveal() {
         avatar.reveal()
-        let pieces: [UIView] = [nameLabel, handleRow, bioLabel, factsView, tiles, insightsView, strip]
+        let pieces: [UIView] = [nameLabel, handleRow, bioLabel, factsView, statLine, tiles, insightsView, strip]
             .filter { !$0.isHidden }
         for (index, piece) in pieces.enumerated() {
             piece.alpha = 0
@@ -419,11 +477,10 @@ final class ProfileHeaderView: UIView {
     /// follower the viewer hasn't followed back is offered Follow back. Hidden
     /// on the viewer's own profile, on servers that don't report the
     /// relationship (never guess) and on an account that can't be shown.
-    func setFollowState(following: Bool?, isOwnProfile: Bool) {
+    func setFollowState(following: Bool?) {
         followingState = following
-        ownProfile = isOwnProfile
         refreshStanding()
-        guard !isOwnProfile, state == .loaded, let following else {
+        guard !ownProfile, state == .loaded, let following else {
             followButton.isHidden = true
             return
         }
@@ -469,13 +526,17 @@ final class ProfileHeaderView: UIView {
     }
 
     /// Puts the Follow and Brief buttons beside the avatar while they fit in
-    /// the room it leaves at `width`, else under the tiles, so a large text
-    /// size never squeezes a title into hyphenated lines. Also tells the facts
-    /// how wide a line is.
+    /// the room it leaves in a column `width` wide, else under the tiles, so a
+    /// large text size never squeezes a title into hyphenated lines. Also tells
+    /// the facts how wide a line is, and puts the viewer's own name beside the
+    /// picture while it fits.
     func placeActions(width: CGFloat) {
         guard width > 0 else { return }
-        factsView.preferredWidth = width - 32
-        let placement = Self.placement(neededWidth: actionsWidth(), headerWidth: width)
+        factsView.preferredWidth = width
+        statLine.fit(width: width)
+        placeIdentity(beside: ownProfile && identityFits(columnWidth: width))
+        let placement = identityBesideAvatar
+            ? .beside : Self.placement(neededWidth: actionsWidth(), columnWidth: width)
         guard placement != actionsPlacement else { return }
         actionsPlacement = placement
         actions.removeFromSuperview()
@@ -492,6 +553,37 @@ final class ProfileHeaderView: UIView {
         }
     }
 
+    /// Whether the name fits between the picture and the buttons on two lines
+    /// at most, and the handle on one.
+    private func identityFits(columnWidth: CGFloat) -> Bool {
+        let room = columnWidth - Self.avatarReach - actionsWidth() - 2 * DesignSystem.Spacing.s
+        guard room > 0, !traitCollection.preferredContentSizeCategory.isAccessibilityCategory,
+              handleLabel.intrinsicContentSize.width <= room else { return false }
+        guard let name = nameLabel.attributedText, name.length > 0 else { return true }
+        let height = name.boundingRect(with: CGSize(width: room, height: .greatestFiniteMagnitude),
+                                       options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
+        return height <= nameLabel.font.lineHeight * 2.4
+    }
+
+    /// Moves the name and handle between the picture's row and a row of their
+    /// own under it.
+    private func placeIdentity(beside: Bool) {
+        guard beside != identityBesideAvatar else { return }
+        identityBesideAvatar = beside
+        identity.removeFromSuperview()
+        if beside {
+            topRow.insertArrangedSubview(avatarRoom, at: 0)
+            topRow.insertArrangedSubview(identity, at: 1)
+        } else {
+            avatarRoom.removeFromSuperview()
+            column.insertArrangedSubview(identity, at: 1)
+        }
+        topRowSpacer.isHidden = beside
+        topRow.spacing = beside ? DesignSystem.Spacing.s : 0
+        topRowHeight.constant = beside ? ProfileAvatarView.total / 2 : ProfileAvatarView.total / 2 + 8
+        applySpacing()
+    }
+
     /// The width the visible buttons need side by side, on one line each.
     private func actionsWidth() -> CGFloat {
         let visible = [followButton, briefButton].filter { !$0.isHidden }
@@ -500,11 +592,10 @@ final class ProfileHeaderView: UIView {
         return widths.reduce(0, +) + actions.spacing * CGFloat(visible.count - 1)
     }
 
-    private static func placement(neededWidth: CGFloat, headerWidth: CGFloat) -> ActionsPlacement {
-        let row = headerWidth - 32
-        let besideAvatar = row - ProfileAvatarView.total - DesignSystem.Spacing.m
+    private static func placement(neededWidth: CGFloat, columnWidth: CGFloat) -> ActionsPlacement {
+        let besideAvatar = columnWidth - ProfileAvatarView.total - DesignSystem.Spacing.m
         if neededWidth <= besideAvatar { return .beside }
-        return neededWidth <= row ? .belowInRow : .belowStacked
+        return neededWidth <= columnWidth ? .belowInRow : .belowStacked
     }
 
     /// The tab strip's frame in `view`'s coordinates, or nil while it isn't

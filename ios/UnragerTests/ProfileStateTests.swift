@@ -191,6 +191,7 @@ struct ProfileTextTests {
                                       basedIn: (flag: "🇩🇪", country: "Germany"))
         #expect(facts.map { $0.symbol } == ["mappin.and.ellipse", "globe.europe.africa.fill", "link"])
         #expect(facts[1].text == "Based in 🇩🇪 Germany")
+        #expect(facts.map { $0.bare } == [nil, "🇩🇪 Germany", nil])
         #expect(facts[2].text == "example.com/notes")
         #expect(facts[2].url?.absoluteString == "https://example.com/notes")
         #expect(facts.map { $0.spoken } == ["Location: Berlin", "Based in Germany", "Website: example.com/notes"])

@@ -221,7 +221,7 @@ enum ProfileText {
            !place.localizedCaseInsensitiveContains(country) {
             let flag = basedIn?.flag.map { "\($0) " } ?? ""
             facts.append(ProfileFact(symbol: "globe.europe.africa.fill", text: "Based in \(flag)\(country)",
-                                     spoken: "Based in \(country)"))
+                                     bare: flag.isEmpty ? nil : "\(flag)\(country)", spoken: "Based in \(country)"))
         }
         if let website, let url = websiteURL(website) {
             let label = websiteLabel(website)
@@ -265,12 +265,16 @@ enum ProfileText {
 struct ProfileFact: Equatable {
     let symbol: String
     let text: String
+    /// What stands for the fact on a plain line, when it reads without its
+    /// symbol: a flag already says "based in".
+    let bare: String?
     var url: URL?
     let spoken: String
 
-    init(symbol: String, text: String, url: URL? = nil, spoken: String) {
+    init(symbol: String, text: String, bare: String? = nil, url: URL? = nil, spoken: String) {
         self.symbol = symbol
         self.text = text
+        self.bare = bare
         self.url = url
         self.spoken = spoken
     }

@@ -58,8 +58,11 @@ final class ProfileViewController: FeedViewController {
     private let titleLabel = UILabel()
     private let pinnedTabs = PinnedTabsView()
 
-    init(handle: String) {
+    /// `isOwn` says up front that this is the signed-in account, so the header
+    /// opens in its compact look instead of switching to it once `whoami` answers.
+    init(handle: String, isOwn: Bool = false) {
         self.handle = handle
+        isOwnProfile = isOwn
         super.init(viewModel: TimelineViewModel(source: .user(handle: handle)))
     }
 
@@ -143,7 +146,7 @@ final class ProfileViewController: FeedViewController {
             user = cached.user
             loadState = .loaded
             isFollowing = cached.followedByMe
-            isOwnProfile = AppEnvironment.shared.currentHandle?.caseInsensitiveCompare(handle) == .orderedSame
+            noteOwnership(signedIn: AppEnvironment.shared.currentHandle)
             setScreenTitle(cached.user.name)
             titleLabel.text = cached.user.name
             titleLabel.sizeToFit()
@@ -195,7 +198,7 @@ final class ProfileViewController: FeedViewController {
                 ProfileCache.shared.save(user: profile.user, followedByMe: profile.followedByMe, handle: handle)
                 banner.configure(url: profile.user.bannerURL.flatMap(URL.init), handle: handle,
                                  imagesEnabled: AppSettings.imagesEnabled)
-                isOwnProfile = await me?.handle.caseInsensitiveCompare(handle) == .orderedSame
+                noteOwnership(signedIn: await me?.handle)
                 if !followRequestInFlight { isFollowing = profile.followedByMe }
                 setScreenTitle(profile.user.name)
                 titleLabel.text = profile.user.name
@@ -216,10 +219,17 @@ final class ProfileViewController: FeedViewController {
         }
     }
 
+    /// Settles whether this is the viewer's own profile from the signed-in
+    /// handle; without one, what was known before stands.
+    private func noteOwnership(signedIn: String?) {
+        guard let signedIn else { return }
+        isOwnProfile = signedIn.caseInsensitiveCompare(handle) == .orderedSame
+    }
+
     /// Works out the Recent posts card from the posts loaded so far, and
     /// redraws the header only when it changed.
     private func updateInsights(from tweets: [Tweet]) {
-        let updated = ProfileInsights.make(from: tweets)
+        let updated = ProfileInsights.make(from: tweets, pinnedID: viewModel.pinnedID)
         guard updated != insights else { return }
         insights = updated
         applyHeaderState()
@@ -259,9 +269,10 @@ final class ProfileViewController: FeedViewController {
         guard isViewLoaded else { return }
         let width = view.bounds.width
         for header in headers {
+            header.setOwnProfile(isOwnProfile)
             header.setState(loadState)
             if let user, loadState == .loaded { header.configure(with: user) }
-            header.setFollowState(following: isFollowing, isOwnProfile: isOwnProfile)
+            header.setFollowState(following: isFollowing)
             header.setBasedIn(flag: basedIn?.flag, country: basedIn?.country)
             header.setModeration(muting: moderation.muting, blocking: moderation.blocking)
             header.setPostsLocked(postsLocked, handle: handle)

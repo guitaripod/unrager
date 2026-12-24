@@ -25,6 +25,9 @@ final class ProfileViewController: FeedViewController {
     private let moderation = ProfileModeration()
     private var measuredWidth: CGFloat = 0
     private var insights: ProfileInsights?
+    private var insightsPending = true
+    private var websitePreview: LinkPreview?
+    private var websiteTask: Task<Void, Never>?
     private var profileCancellables = Set<AnyCancellable>()
 
     /// The Replies tab: a sibling feed over `/api/sources/user/{handle}/replies`,
@@ -83,9 +86,9 @@ final class ProfileViewController: FeedViewController {
         moderation.onChange = { [weak self] in self?.applyHeaderState() }
         seedFromCache()
         loadProfile()
-        viewModel.tweets
+        viewModel.tweets.combineLatest(viewModel.isLoading)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] tweets in self?.updateInsights(from: tweets) }
+            .sink { [weak self] tweets, _ in self?.updateInsights(from: tweets) }
             .store(in: &profileCancellables)
         NotificationCenter.default.addObserver(
             self, selector: #selector(textSizeChanged), name: AppSettings.fontScaleDidChange, object: nil)
@@ -152,6 +155,7 @@ final class ProfileViewController: FeedViewController {
             titleLabel.sizeToFit()
             banner.configure(url: cached.user.bannerURL.flatMap(URL.init), handle: handle,
                              imagesEnabled: AppSettings.imagesEnabled)
+            loadWebsite(for: cached.user)
             applyHeaderState()
             AppLogger.shared.debug("seeded @\(handle) header from cache", category: .profile)
         }
@@ -204,6 +208,7 @@ final class ProfileViewController: FeedViewController {
                 titleLabel.text = profile.user.name
                 titleLabel.sizeToFit()
                 moderation.update(muting: profile.user.isMuting, blocking: profile.user.isBlocking)
+                loadWebsite(for: profile.user)
                 applyHeaderState()
                 loadFlag(for: profile.user)
             } catch where error.isCancellation {
@@ -230,8 +235,10 @@ final class ProfileViewController: FeedViewController {
     /// redraws the header only when it changed.
     private func updateInsights(from tweets: [Tweet]) {
         let updated = ProfileInsights.make(from: tweets, pinnedID: viewModel.pinnedID)
-        guard updated != insights else { return }
+        let pending = updated == nil && !viewModel.hasLoadedOnce
+        guard updated != insights || pending != insightsPending else { return }
         insights = updated
+        insightsPending = pending
         applyHeaderState()
     }
 
@@ -276,7 +283,10 @@ final class ProfileViewController: FeedViewController {
             header.setBasedIn(flag: basedIn?.flag, country: basedIn?.country)
             header.setModeration(muting: moderation.muting, blocking: moderation.blocking)
             header.setPostsLocked(postsLocked, handle: handle)
-            header.setInsights(isOwnProfile && loadState == .loaded ? insights : nil)
+            header.setInsights(isOwnProfile && loadState == .loaded ? insights : nil,
+                               pending: isOwnProfile && !loadState.isFinal && !loadState.offersRetry
+                                   && (insightsPending || loadState == .loading))
+            header.setWebsitePreview(websitePreview)
             header.setModerationActions(accessibilityActions())
             header.setSegment(section.rawValue)
             header.placeActions(width: min(width - 32, ProfileHeaderView.readingWidth))
@@ -315,6 +325,24 @@ final class ProfileViewController: FeedViewController {
             [weak self] resolved in
             guard let self, resolved.country != nil, self.user?.restID == user.restID else { return }
             self.basedIn = (resolved.flag, resolved.country)
+            self.applyHeaderState()
+        }
+    }
+
+    /// Fills in the card for the viewer's own website: what was remembered at
+    /// once, then what the page says now. Only their own is read, since reading
+    /// a stranger's page would tell its owner who looked.
+    private func loadWebsite(for user: User) {
+        guard isOwnProfile, let page = user.website.flatMap(ProfileText.websiteURL) else {
+            websitePreview = nil
+            return
+        }
+        websitePreview = LinkPreviewStore.shared.saved(for: page)
+        websiteTask?.cancel()
+        websiteTask = Task { [weak self] in
+            guard let preview = await LinkPreviewStore.shared.load(page), !Task.isCancelled,
+                  let self, preview != self.websitePreview else { return }
+            self.websitePreview = preview
             self.applyHeaderState()
         }
     }

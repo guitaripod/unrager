@@ -9,6 +9,9 @@ import UnragerKit
 final class ProfileInsightsView: UIView {
     var onTapTop: ((String) -> Void)?
 
+    /// The card's height at the usual text sizes, for its stand-in.
+    static let usualHeight: CGFloat = 137
+
     private let headline = CountingLabel()
     private let caption = UILabel()
     private let chart = RecentPostsChart()
@@ -127,10 +130,16 @@ final class ProfileInsightsView: UIView {
     }
 
     /// What the figure counts and over which posts: "views · last 17 posts",
-    /// "likes · 6h".
+    /// "likes · 6h ago".
     private func captionText(_ insights: ProfileInsights, post: ProfileInsights.Post?) -> String {
-        let scope = post.map { Format.relativeTime($0.createdAt) } ?? "last \(insights.postCount) posts"
+        let scope = post.map { Self.when($0.createdAt) } ?? "last \(insights.postCount) posts"
         return "\(insights.reachNoun(for: post?.reach ?? insights.reach)) · \(scope)"
+    }
+
+    /// When a post went out: "6h ago" this week, its date before that.
+    static func when(_ date: Date, now: Date = Date()) -> String {
+        let words = Format.relativeTime(date, now: now)
+        return now.timeIntervalSince(date) < 604_800 ? "\(words) ago" : words
     }
 
     func configure(with insights: ProfileInsights) {
@@ -154,6 +163,24 @@ final class ProfileInsightsView: UIView {
         onTapTop?(picked.map { insights.posts[$0].tweetID } ?? insights.top.tweetID)
     }
 
+    /// The best post's figure behind the symbol of what it counts, so the post
+    /// itself gets the width.
+    private func metricText(_ insights: ProfileInsights) -> NSAttributedString {
+        let font = DesignSystem.Typography.metric()
+        let reach = insights.topIndex.map { insights.posts[$0].reach } ?? 0
+        let text = NSMutableAttributedString()
+        if let symbol = UIImage(systemName: insights.views == nil ? "heart.fill" : "eye.fill",
+                                withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small))?
+            .withTintColor(DesignSystem.Color.secondaryLabel, renderingMode: .alwaysOriginal) {
+            text.append(NSAttributedString(attachment: NSTextAttachment(image: symbol)))
+            text.append(NSAttributedString(string: " "))
+        }
+        text.append(NSAttributedString(string: Format.count(reach)))
+        text.addAttributes([.font: font, .foregroundColor: DesignSystem.Color.secondaryLabel],
+                           range: NSRange(location: 0, length: text.length))
+        return text
+    }
+
     /// Fills the card in for the picked post, or for all of them.
     private func render() {
         guard let insights else { return }
@@ -175,7 +202,7 @@ final class ProfileInsightsView: UIView {
         postIcon.image = DesignSystem.icon(isTop ? "trophy.fill" : "text.bubble.fill", pointSize: 12, weight: .semibold)
         postIcon.tintColor = isTop ? DesignSystem.Color.spark : DesignSystem.Color.accent
         postLabel.text = post?.text ?? insights.top.text
-        postMetric.text = insights.top.metric
+        postMetric.attributedText = metricText(insights)
         postMetric.isHidden = post != nil
         postButton.accessibilityLabel = post.map { "Post: \($0.text)" }
             ?? "Top post: \(insights.top.text). \(insights.top.metric)"

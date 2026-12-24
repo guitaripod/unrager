@@ -9,10 +9,10 @@ import UnragerKit
 @MainActor
 @Suite("Compact profile header")
 struct ProfileCompactHeaderTests {
-    private static func account(name: String) throws -> User {
+    private static func account(name: String, website: Bool) throws -> User {
         let json = """
         {"rest_id":"77","handle":"compacttest","name":"\(name)","verified":true,"followers":2200,"following":350,
-         "bio":"i know way too much, yet i know nothing","location":"somewhere on planet earth"}
+         "description":"i know way too much, yet i know nothing","location":"somewhere on planet earth"\(website ? #","website":"https://midgar.example""# : "")}
         """
         return try UnragerJSON.decode(User.self, from: Data(json.utf8))
     }
@@ -31,11 +31,13 @@ struct ProfileCompactHeaderTests {
         return try #require(ProfileInsights.make(from: tweets))
     }
 
-    private static func height(own: Bool, width: CGFloat, name: String = "Marcus") throws -> CGFloat {
+    private static func height(own: Bool, width: CGFloat, name: String = "Marcus",
+                               website: Bool = false, preview: LinkPreview? = nil) throws -> CGFloat {
         let header = ProfileHeaderView()
         header.setOwnProfile(own)
         header.setState(.loaded)
-        header.configure(with: try account(name: name))
+        header.configure(with: try account(name: name, website: website))
+        header.setWebsitePreview(preview)
         header.setBasedIn(flag: "🇫🇮", country: "Finland")
         header.setInsights(try insights())
         header.placeActions(width: width - 32)
@@ -49,7 +51,28 @@ struct ProfileCompactHeaderTests {
         let own = try Self.height(own: true, width: width)
         let full = try Self.height(own: false, width: width)
         #expect(own <= full - 100, "own \(own), full \(full)")
-        #expect(own <= 430, "own \(own)")
+        #expect(own <= 445, "own \(own)")
+    }
+
+    @Test("The website card takes one short row, as tall before its page is read as after")
+    func websiteCard() throws {
+        let preview = LinkPreview(name: "Midgar Corp", tagline: String(repeating: "Apps for iPhone ", count: 9), iconURL: nil)
+        let without = try Self.height(own: true, width: 393)
+        let waiting = try Self.height(own: true, width: 393, website: true)
+        let read = try Self.height(own: true, width: 393, website: true, preview: preview)
+        #expect(waiting == read)
+        #expect(read - without > 40 && read - without <= 66, "\(read - without)")
+        #expect(read <= (try Self.height(own: false, width: 393, website: true)) - 60)
+    }
+
+    @Test("The Recent posts card's stand-in is as tall as the card")
+    func standIn() throws {
+        let card = ProfileInsightsView()
+        card.configure(with: try Self.insights())
+        let height = card.systemLayoutSizeFitting(
+            CGSize(width: 388, height: 0), withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel).height
+        #expect(abs(height - ProfileInsightsView.usualHeight) <= 4, "\(height)")
     }
 
     @Test("A name too long to stand beside the picture gets the row under it")

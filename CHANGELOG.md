@@ -8,6 +8,10 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 - **Your own profile fits on one screen with your posts.** Your name stands beside your picture, where you are and your follower counts are one line each, and the posts begin much higher up. The Recent posts card shows a bar for each post: tap one, or press and slide along them, and the card turns to that post's views, likes, reposts, replies and the share of viewers who engaged, with a row that opens it. An old pinned post no longer counts among your last posts.
 
+- **Your website is a card on your own profile.** One small row with the site's icon, name and what it says about itself; tap to open it, hold to copy or share the link.
+
+- **Websites are back on profiles.** X moved where it keeps an account's website and the links in its bio, so the website had gone missing and bios showed t.co addresses. The server reads them from the new place.
+
 - **A pinned post keeps its "Pinned" line when a profile opens from memory.** The line only showed the first time, before the app had the posts saved.
 
 ## [0.35.0] — 2026-12-23

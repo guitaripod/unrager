@@ -47,6 +47,7 @@ final class ProfileHeaderView: UIView {
     private let stripRow = UIStackView()
     private let tiles = ProfileStatTiles()
     private let statLine = ProfileStatLine()
+    private let websiteCard = WebsiteCardView()
     /// The name, handle and badges with their loading bar, which stand beside
     /// the picture on the viewer's own profile and under it on anyone else's.
     private let identity = UIStackView()
@@ -59,6 +60,8 @@ final class ProfileHeaderView: UIView {
     private let detailSkeleton = BarsSkeletonView(
         bars: [(0.92, 14), (0.7, 14), (0.52, 14)], spacing: 8)
     private let tilesSkeleton = BarsSkeletonView(bars: [(1, 64)])
+    /// Holds the Recent posts card's place while the posts load.
+    private let insightsSkeleton = BarsSkeletonView(bars: [(1, ProfileInsightsView.usualHeight)])
 
     var onBrief: (() -> Void)?
     var onFollowToggle: (() -> Void)?
@@ -74,6 +77,7 @@ final class ProfileHeaderView: UIView {
     private var user: User?
     private var state = ProfileLoadState.loading
     private var basedIn: (flag: String?, country: String?)?
+    private var websitePreview: LinkPreview?
     private var followingState: Bool?
     private var ownProfile = false
     private var hasShownAccount = false
@@ -135,6 +139,9 @@ final class ProfileHeaderView: UIView {
         statLine.isHidden = true
         statLine.onTapFollowers = { [weak self] in self?.onTapFollowers?() }
         statLine.onTapFollowing = { [weak self] in self?.onTapFollowing?() }
+        websiteCard.isHidden = true
+        websiteCard.onOpen = { [weak self] url in self?.onTapURL?(url) }
+        insightsSkeleton.isHidden = true
 
         followButton.isHidden = true
         followButton.configuration?.cornerStyle = .capsule
@@ -202,7 +209,7 @@ final class ProfileHeaderView: UIView {
         ])
 
         [topRow, identity, detailSkeleton, statusLabel, retryRow, bioLabel, factsView, statLine, tiles, tilesSkeleton,
-         insightsView, stripRow, lockedNotice].forEach(column.addArrangedSubview)
+         websiteCard, insightsView, insightsSkeleton, stripRow, lockedNotice].forEach(column.addArrangedSubview)
         column.axis = .vertical
         column.spacing = DesignSystem.Spacing.m
         column.alignment = .fill
@@ -244,12 +251,15 @@ final class ProfileHeaderView: UIView {
             cornerRadii: CGSize(width: Self.sheetRadius, height: Self.sheetRadius)).cgPath
     }
 
-    /// The compact profile's lines sit close together, with the wider gaps kept
-    /// for the card and the tab strip.
+    /// The compact profile's lines sit close together, and its cards and the
+    /// tab strip closer still to each other than to the lines.
     private func applySpacing() {
         column.setCustomSpacing(identityBesideAvatar ? DesignSystem.Spacing.s : DesignSystem.Spacing.xs, after: topRow)
         column.setCustomSpacing(ownProfile ? DesignSystem.Spacing.s : DesignSystem.Spacing.m + 2, after: bioLabel)
         column.setCustomSpacing(ownProfile ? DesignSystem.Spacing.s : DesignSystem.Spacing.m + 2, after: factsView)
+        for card in [websiteCard, insightsView, insightsSkeleton] {
+            column.setCustomSpacing(DesignSystem.Spacing.s, after: card)
+        }
     }
 
     private func configureBadges() {
@@ -282,6 +292,7 @@ final class ProfileHeaderView: UIView {
         lockedNotice.applyFonts()
         tiles.applyFonts()
         statLine.applyFonts()
+        websiteCard.applyFonts()
         insightsView.applyFonts()
         strip.applyFonts()
         if let user {
@@ -331,7 +342,7 @@ final class ProfileHeaderView: UIView {
         nameLabel.isHidden = !loaded
         nameSkeleton.isHidden = state != .loading
         detailSkeleton.isHidden = state != .loading
-        tilesSkeleton.isHidden = state != .loading
+        tilesSkeleton.isHidden = state != .loading || ownProfile
         statusLabel.text = state.message
         statusLabel.isHidden = state.message == nil
         retryRow.isHidden = !state.offersRetry
@@ -362,14 +373,16 @@ final class ProfileHeaderView: UIView {
         avatar.load(url: url)
         configureBio(user.bio)
         factsView.configure(facts(for: user))
+        showWebsite()
         refreshStanding()
         if revealing { playReveal() }
     }
 
     /// The account's facts with where X says it is based. The compact profile
-    /// leaves the join date to the figures, which give the account's age.
+    /// leaves the join date to the figures, which give the account's age, and
+    /// the website to its card.
     private func facts(for user: User) -> [ProfileFact] {
-        ProfileText.facts(location: user.location, website: user.website,
+        ProfileText.facts(location: user.location, website: ownProfile ? nil : user.website,
                           joinedAt: ownProfile ? nil : user.joinedAt, basedIn: basedIn)
     }
 
@@ -378,6 +391,18 @@ final class ProfileHeaderView: UIView {
     private func showFigures() {
         statLine.isHidden = !(state == .loaded && ownProfile)
         tiles.isHidden = !(state == .loaded && !ownProfile)
+    }
+
+    /// The viewer's own website as a card; anyone else's is one of the facts.
+    private func showWebsite() {
+        let shown = ownProfile && state == .loaded
+        websiteCard.configure(url: shown ? user?.website.flatMap(ProfileText.websiteURL) : nil, preview: websitePreview)
+    }
+
+    /// What the website's own page says it is, once it has been read.
+    func setWebsitePreview(_ preview: LinkPreview?) {
+        websitePreview = preview
+        showWebsite()
     }
 
     /// Turns the compact look of the viewer's own profile on or off. Call it
@@ -406,7 +431,7 @@ final class ProfileHeaderView: UIView {
     /// one above.
     private func playReveal() {
         avatar.reveal()
-        let pieces: [UIView] = [nameLabel, handleRow, bioLabel, factsView, statLine, tiles, insightsView, strip]
+        let pieces: [UIView] = [nameLabel, handleRow, bioLabel, factsView, statLine, tiles, websiteCard, insightsView, strip]
             .filter { !$0.isHidden }
         for (index, piece) in pieces.enumerated() {
             piece.alpha = 0
@@ -612,8 +637,10 @@ final class ProfileHeaderView: UIView {
     }
 
     /// Shows the Recent posts card, or takes it away when there is nothing to
-    /// say or the account isn't the viewer's own.
-    func setInsights(_ insights: ProfileInsights?) {
+    /// say or the account isn't the viewer's own. `pending` keeps its place
+    /// while the posts it sums up are still loading.
+    func setInsights(_ insights: ProfileInsights?, pending: Bool = false) {
+        insightsSkeleton.isHidden = insights != nil || !pending
         guard let insights else {
             insightsView.isHidden = true
             return

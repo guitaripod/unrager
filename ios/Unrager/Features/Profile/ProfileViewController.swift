@@ -67,6 +67,7 @@ final class ProfileViewController: FeedViewController {
         self.handle = handle
         isOwnProfile = isOwn
         super.init(viewModel: TimelineViewModel(source: .user(handle: handle)))
+        displaySort = { PostSort.sorted($0, by: ClientSettings.profilePostSort) }
     }
 
     @available(*, unavailable)
@@ -375,8 +376,9 @@ final class ProfileViewController: FeedViewController {
     private var profileURL: URL? { URL(string: "https://x.com/\(handle)") }
 
     /// The navigation bar's menu: open in X and copy the link for any
-    /// profile, then mute and block for someone else's once it has loaded.
-    /// Built when opened, so its titles follow the current state.
+    /// profile, sort the Posts tab, then mute and block for someone else's
+    /// once it has loaded. Built when opened, so its titles follow the
+    /// current state.
     private func installMenu() {
         let menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
             completion(self?.menuElements() ?? [])
@@ -394,6 +396,7 @@ final class ProfileViewController: FeedViewController {
             self?.copyLink()
         }
         var elements: [UIMenuElement] = [open, copy]
+        elements.append(UIMenu(options: .displayInline, children: sortElements()))
         let moderationActions = moderationKinds.map { kind in
             let isOn = moderation.isOn(kind)
             let action = UIAction(title: ProfileModeration.title(for: kind, isOn: isOn, handle: handle),
@@ -408,6 +411,26 @@ final class ProfileViewController: FeedViewController {
             elements.append(UIMenu(options: .displayInline, children: moderationActions))
         }
         return elements
+    }
+
+    /// The Posts sort choices in cycle order, the current one checked.
+    private func sortElements() -> [UIAction] {
+        let current = ClientSettings.profilePostSort
+        return PostSort.allCases.map { sort in
+            let action = UIAction(title: sort.rawValue.capitalized) { [weak self] _ in
+                self?.setPostSort(sort)
+            }
+            action.state = sort == current ? .on : .off
+            return action
+        }
+    }
+
+    /// Persists a new Posts sort and reorders the loaded list at once, no
+    /// refetch.
+    private func setPostSort(_ sort: PostSort) {
+        guard sort != ClientSettings.profilePostSort else { return }
+        ClientSettings.profilePostSort = sort
+        resortDisplayed()
     }
 
     /// Mute and block apply to someone else's account, once it has loaded.

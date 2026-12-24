@@ -11,6 +11,7 @@ enum ClientSettings {
         static let homeFollowing = "unrager.ios.homeFollowing"
         static let homeOriginals = "unrager.ios.homeOriginals"
         static let followingChronological = "unrager.ios.followingChronological"
+        static let profilePostSort = "unrager.ios.profilePostSort"
         static let recentSearches = "unrager.ios.recentSearches"
         static let padSidebarWidth = "unrager.ios.padSidebarWidth"
         static let padSidebarShown = "unrager.ios.padSidebarShown"
@@ -47,6 +48,13 @@ enum ClientSettings {
     static var followingChronological: Bool {
         get { defaults.bool(forKey: Key.followingChronological) }
         set { defaults.set(newValue, forKey: Key.followingChronological) }
+    }
+
+    /// How a profile's Posts tab sorts its tweets. Persisted; a missing or
+    /// unknown stored value falls back to Newest.
+    static var profilePostSort: PostSort {
+        get { PostSort(rawValue: defaults.string(forKey: Key.profilePostSort) ?? "") ?? .newest }
+        set { defaults.set(newValue.rawValue, forKey: Key.profilePostSort) }
     }
 
     /// When on, tweets scrolled past on Following / Mentions are reported to

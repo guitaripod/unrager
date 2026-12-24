@@ -972,13 +972,25 @@ class FeedViewController: UIViewController, TweetActionHandling {
         apply(viewModel.tweets.value)
     }
 
+    /// Reorders tweets before they are shown — a subclass hook the Profile
+    /// screen sets to its Posts sort; the identity (X's order) by default.
+    /// Applied in `apply` to every arriving page.
+    var displaySort: ([Tweet]) -> [Tweet] = { $0 }
+
+    /// Reorders the currently loaded list under `displaySort` without a
+    /// refetch, the way `setChronologicalSort` re-applies the current value.
+    func resortDisplayed() {
+        apply(viewModel.tweets.value)
+    }
+
     /// Publishes the model's tweets to the list. Replacing the list mid-scroll
     /// (a network result landing over the cache seed) would reflow tweets under
     /// the user's finger, so while they are scrolling it is held until the
     /// scroll settles; a pure pagination append (more tweets than shown, same
     /// prefix) only grows the bottom and is applied at once.
     private func apply(_ incoming: [Tweet]) {
-        let tweets = chronologicalSort ? incoming.sorted { $0.createdAt > $1.createdAt } : incoming
+        let chronological = chronologicalSort ? incoming.sorted { $0.createdAt > $1.createdAt } : incoming
+        let tweets = displaySort(chronological)
         let hadItems = dataSource.snapshot().numberOfItems > 0
         let activelyScrolling = collectionView.isDragging || collectionView.isDecelerating
         if hadItems, !tweets.isEmpty, activelyScrolling, !isPureAppend(tweets) {

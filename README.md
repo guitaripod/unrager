@@ -329,7 +329,7 @@ Press `n` or `:notifs` to open notifications as a detail pane without losing you
 | `f` | Like / unlike |
 | `x` | Expand / collapse tweet body |
 | `X` | Inline thread replies |
-| `s` | Cycle reply sort in detail pane |
+| `s` | Cycle post sort on a profile / reply sort in the detail pane |
 | `p` | Open selected author's profile (falls back to own) |
 | `P` | Open own profile in browser |
 | `n` | Open notifications as a detail pane |
@@ -366,7 +366,7 @@ Press `n` or `:notifs` to open notifications as a detail pane without losing you
 - **Postcard** — `S` (or `C`) rasterizes the focal tweet to a PNG with one of six themes (`glass`, `synthwave`, `cutout`, `moss`, `blueprint`, `arcade`), "match TUI", or a custom two-color theme. `s` saves to `~/.cache/unrager/screenshots/`, `y` copies. `T` captures the whole reply chain as one tall image; `n` toggles display names, `m` the metrics row. Color emoji render as full-color [Twemoji](https://github.com/jdecked/twemoji) images (the newest set is resolved at runtime and cached under `~/.cache/unrager/emoji/`), at 2× density.
 - **Configurable browser** — `config.toml` supports a `{}` URL placeholder for Chromium `--app={}` kiosk mode.
 - **Digital clock overlay** — optional floating clock with big block-character digits, configured under `[clock]` in `config.toml`.
-- **Session persistence** — source, selection, toggles, split width, feed mode, reply sort all survive restarts.
+- **Session persistence** — source, selection, toggles, split width, feed mode, reply sort and profile post sort all survive restarts.
 - **Feed buffer** — Home is served from a small local SQLite buffer that a background worker keeps fresh and pre-classified, so the terminal client and the iPhone app open instantly. See [Configuration](#configuration).
 
 </details>

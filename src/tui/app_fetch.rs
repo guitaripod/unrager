@@ -418,6 +418,7 @@ impl App {
                     self.source.tweets.clone()
                 };
                 new_tweets.extend(held);
+                self.sort_source_posts();
                 tracing::info!(
                     kind = ?kind,
                     append,

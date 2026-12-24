@@ -202,6 +202,9 @@ pub struct App {
     pub liked_tweet_ids: HashSet<String>,
     pub brief_cache: HashMap<String, BriefView>,
     pub reply_sort: ReplySortOrder,
+    /// Cycleable sort for the User source's post list; `Newest` (default)
+    /// keeps X's order untouched, metric modes reorder the loaded list.
+    pub post_sort: ReplySortOrder,
     pub app_config: AppConfig,
     pub help_scroll: u16,
     pub whisper: WhisperState,
@@ -396,6 +399,10 @@ impl App {
             .as_ref()
             .and_then(|s| s.reply_sort)
             .unwrap_or_default();
+        let loaded_post_sort = loaded
+            .as_ref()
+            .and_then(|s| s.post_sort)
+            .unwrap_or_default();
 
         let theme_name = loaded
             .as_ref()
@@ -484,6 +491,7 @@ impl App {
             screenshot_show_metrics: loaded_screenshot_show_metrics,
             feed_mode: loaded_feed_mode,
             reply_sort: loaded_reply_sort,
+            post_sort: loaded_post_sort,
             self_handle: None,
             filter_mode: FilterMode::On,
             filter_cfg,
@@ -633,6 +641,7 @@ impl App {
             feed_mode: Some(self.feed_mode),
             feed_avatars: Some(self.feed_avatars),
             reply_sort: Some(self.reply_sort),
+            post_sort: Some(self.post_sort),
             whisper_cursor: if self.whisper.watermark_ts > 0 {
                 Some(self.whisper.watermark_ts.to_string())
             } else {

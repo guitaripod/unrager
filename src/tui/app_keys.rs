@@ -210,6 +210,7 @@ impl App {
                 self.source.advance(-10);
                 self.mark_current_seen();
             }
+            (KeyCode::Char('s'), KeyModifiers::NONE) => self.cycle_post_sort(),
             _ => {}
         }
     }

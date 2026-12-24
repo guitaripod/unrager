@@ -844,4 +844,34 @@ impl App {
         self.set_status(format!("replies sorted by {}", self.reply_sort.label()));
         self.save_session();
     }
+
+    pub(super) fn cycle_post_sort(&mut self) {
+        if !matches!(self.source.kind, Some(SourceKind::User { .. })) {
+            return;
+        }
+        self.post_sort = self.post_sort.cycle();
+        self.sort_source_posts();
+        self.set_status(format!("posts sorted by {}", self.post_sort.label()));
+        self.save_session();
+    }
+
+    /// Re-orders the User source's loaded posts per `post_sort` in place,
+    /// keeping the selection on the same post by rest_id. A no-op on every
+    /// other source kind.
+    pub(super) fn sort_source_posts(&mut self) {
+        if !matches!(self.source.kind, Some(SourceKind::User { .. })) {
+            return;
+        }
+        let selected_id = self
+            .source
+            .tweets
+            .get(self.source.selected())
+            .map(|t| t.rest_id.clone());
+        self.source.tweets = source::sort_profile_posts(&self.source.tweets, self.post_sort);
+        if let Some(id) = selected_id {
+            if let Some(idx) = self.source.tweets.iter().position(|t| t.rest_id == id) {
+                self.source.state.selected = idx;
+            }
+        }
+    }
 }

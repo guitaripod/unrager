@@ -94,6 +94,7 @@ pub fn dummy_app() -> (App, mpsc::UnboundedReceiver<Event>, TempDir) {
         liked_tweet_ids: HashSet::new(),
         brief_cache: HashMap::new(),
         reply_sort: ReplySortOrder::Newest,
+        post_sort: ReplySortOrder::Newest,
         app_config: AppConfig::default(),
         help_scroll: 0,
         whisper: WhisperState::new(),

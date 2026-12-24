@@ -4,6 +4,7 @@ use crate::gql::endpoints;
 use crate::gql::query_ids::Operation;
 use crate::model::Tweet;
 use crate::parse::timeline::{self, TimelinePage};
+use crate::tui::app::ReplySortOrder;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -308,6 +309,24 @@ fn show_pinned_first(page: &mut TimelinePage) {
     }
 }
 
+/// Orders a profile's post list per `order`. `Newest` keeps the incoming
+/// order untouched (X's newest-first, pinned post first); every metric mode
+/// sorts all posts descending, stable on ties. `Views` falls back to
+/// likeCount when viewCount is nil.
+pub(super) fn sort_profile_posts(tweets: &[Tweet], order: ReplySortOrder) -> Vec<Tweet> {
+    let mut sorted = tweets.to_vec();
+    match order {
+        ReplySortOrder::Newest => {}
+        ReplySortOrder::Likes => sorted.sort_by_key(|t| std::cmp::Reverse(t.like_count)),
+        ReplySortOrder::Replies => sorted.sort_by_key(|t| std::cmp::Reverse(t.reply_count)),
+        ReplySortOrder::Retweets => sorted.sort_by_key(|t| std::cmp::Reverse(t.retweet_count)),
+        ReplySortOrder::Views => {
+            sorted.sort_by_key(|t| std::cmp::Reverse(t.view_count.unwrap_or(t.like_count)))
+        }
+    }
+    sorted
+}
+
 pub async fn fetch_user_tweets_by_id(
     client: &GqlClient,
     user_id: &str,
@@ -439,5 +458,85 @@ mod tests {
         repeated.pinned = Some(make_tweet("1", "pinned"));
         show_pinned_first(&mut repeated);
         assert_eq!(repeated.tweets.len(), 1);
+    }
+
+    fn post(id: &str, likes: u64, replies: u64, retweets: u64, views: Option<u64>) -> Tweet {
+        let mut t = make_tweet(id, id);
+        t.like_count = likes;
+        t.reply_count = replies;
+        t.retweet_count = retweets;
+        t.view_count = views;
+        t
+    }
+
+    fn ids(posts: &[Tweet]) -> Vec<&str> {
+        posts.iter().map(|t| t.rest_id.as_str()).collect()
+    }
+
+    #[test]
+    fn metric_sorts_order_descending() {
+        let posts = vec![
+            post("a", 1, 9, 2, None),
+            post("b", 3, 1, 7, None),
+            post("c", 2, 5, 4, None),
+        ];
+        assert_eq!(
+            ids(&sort_profile_posts(&posts, ReplySortOrder::Likes)),
+            ["b", "c", "a"]
+        );
+        assert_eq!(
+            ids(&sort_profile_posts(&posts, ReplySortOrder::Replies)),
+            ["a", "c", "b"]
+        );
+        assert_eq!(
+            ids(&sort_profile_posts(&posts, ReplySortOrder::Retweets)),
+            ["b", "c", "a"]
+        );
+    }
+
+    #[test]
+    fn views_sort_falls_back_to_likes_when_nil() {
+        let posts = vec![
+            post("a", 5, 0, 0, None),
+            post("b", 1, 0, 0, Some(3)),
+            post("c", 2, 0, 0, Some(9)),
+        ];
+        assert_eq!(
+            ids(&sort_profile_posts(&posts, ReplySortOrder::Views)),
+            ["c", "a", "b"]
+        );
+    }
+
+    #[test]
+    fn ties_keep_incoming_order() {
+        let tied = vec![post("a", 2, 0, 0, None), post("b", 2, 0, 0, None)];
+        assert_eq!(
+            ids(&sort_profile_posts(&tied, ReplySortOrder::Likes)),
+            ["a", "b"]
+        );
+        let mixed = vec![
+            post("a", 2, 0, 0, None),
+            post("b", 2, 0, 0, None),
+            post("c", 3, 0, 0, None),
+        ];
+        assert_eq!(
+            ids(&sort_profile_posts(&mixed, ReplySortOrder::Likes)),
+            ["c", "a", "b"]
+        );
+    }
+
+    #[test]
+    fn newest_keeps_incoming_order() {
+        let mut pinned_old = post("p", 1, 0, 0, None);
+        pinned_old.created_at = chrono::Utc::now() - chrono::Duration::hours(2);
+        let mut middle = post("m", 3, 0, 0, None);
+        middle.created_at = chrono::Utc::now() - chrono::Duration::hours(1);
+        let mut newest = post("n", 2, 0, 0, None);
+        newest.created_at = chrono::Utc::now();
+        let posts = vec![pinned_old, middle, newest];
+        assert_eq!(
+            ids(&sort_profile_posts(&posts, ReplySortOrder::Newest)),
+            ["p", "m", "n"]
+        );
     }
 }

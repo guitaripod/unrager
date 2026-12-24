@@ -4948,7 +4948,7 @@ fn draw_help_overlay(frame: &mut Frame, area: Rect, scroll: u16) {
             "  r              reply to tweet (Enter copies + opens parent, auto-likes others)",
         ),
         Line::from("  f              like / unlike"),
-        Line::from("  s              cycle reply sort order"),
+        Line::from("  s              cycle post sort (profile) / reply sort (detail)"),
         Line::from("  x              expand / collapse tweet body"),
         Line::from("  X              toggle inline thread replies"),
         Line::from("  Ctrl-d / Ctrl-u  half-page down / up"),

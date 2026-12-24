@@ -21,6 +21,8 @@ pub struct SessionState {
     #[serde(default)]
     pub reply_sort: Option<ReplySortOrder>,
     #[serde(default)]
+    pub post_sort: Option<ReplySortOrder>,
+    #[serde(default)]
     pub whisper_cursor: Option<String>,
     #[serde(default)]
     pub theme: Option<String>,
@@ -57,6 +59,7 @@ mod tests {
             feed_mode: Some(FeedMode::Originals),
             feed_avatars: Some(true),
             reply_sort: Some(ReplySortOrder::Likes),
+            post_sort: Some(ReplySortOrder::Retweets),
             whisper_cursor: Some("cursor-abc".into()),
             theme: Some("x-dark".into()),
             screenshot_show_display_names: Some(true),
@@ -71,6 +74,7 @@ mod tests {
         assert_eq!(loaded.selected, 7);
         assert_eq!(loaded.metrics, Some(MetricsStyle::Hidden));
         assert_eq!(loaded.display_names, Some(DisplayNameStyle::Hidden));
+        assert_eq!(loaded.post_sort, Some(ReplySortOrder::Retweets));
     }
 
     #[test]
@@ -87,6 +91,7 @@ mod tests {
             feed_mode: None,
             feed_avatars: None,
             reply_sort: None,
+            post_sort: None,
             whisper_cursor: None,
             theme: None,
             screenshot_show_display_names: None,

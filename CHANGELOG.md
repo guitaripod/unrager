@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **A conversation reads from the first post down again when replies are sorted by Most liked.** Opening a reply from a notification in that order showed the posts above it backwards, the newest on top and the one that started it all last. X sends them that way; the server now puts them in order by who answers whom.
+
 - **A profile's Posts tab sorts by what the posts did.** The profile's menu orders the posts by newest, oldest, likes, replies, reposts or views, and the choice is remembered. A metric or oldest order sorts every post, the pinned one included; the Replies and Media tabs keep their order.
 
 - **A profile's posts sort by what they did.** Press `s` on a profile in the terminal client and the post list cycles newest, oldest, likes, replies, reposts and views; the choice survives restarts. A post with no view count sorts by its likes, and ties keep X's order.

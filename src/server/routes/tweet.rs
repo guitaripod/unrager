@@ -130,7 +130,8 @@ pub async fn thread(
 }
 
 /// Partition a TweetDetail page around the focal tweet. On the first page,
-/// entries before the focal are ancestors and entries after it are replies.
+/// entries before the focal are ancestors, put root first by
+/// [`root_first`], and entries after it are replies.
 /// A cursor continuation page carries only additional reply entries — X omits
 /// the focal — so everything is a reply and `focal` stays `None`; the response
 /// omits it rather than spending an extra upstream fetch on a tweet no client
@@ -155,7 +156,33 @@ fn split_thread(
         }
     }
 
+    if let Some(focal) = &focal {
+        ancestors = root_first(ancestors, focal);
+    }
     (focal, ancestors, replies)
+}
+
+/// The posts above `focal` from the root down to the one it answers. X ranks
+/// them along with the replies, so its Most liked order hands them over
+/// backwards. The order is read from who answers whom; posts cut off from the
+/// focal by one X left out (deleted, or from a protected account) come first,
+/// oldest on top.
+fn root_first(mut above: Vec<Tweet>, focal: &Tweet) -> Vec<Tweet> {
+    let mut chain: Vec<Tweet> = Vec::with_capacity(above.len());
+    let mut parent = focal.in_reply_to_tweet_id.clone();
+    while let Some(at) = parent
+        .as_deref()
+        .and_then(|id| above.iter().position(|t| t.rest_id == id))
+    {
+        let post = above.remove(at);
+        parent = post.in_reply_to_tweet_id.clone();
+        chain.push(post);
+    }
+    above.sort_by(|a, b| {
+        (a.rest_id.len(), a.rest_id.as_str()).cmp(&(b.rest_id.len(), b.rest_id.as_str()))
+    });
+    above.extend(chain.into_iter().rev());
+    above
 }
 
 #[cfg(test)]
@@ -177,6 +204,41 @@ mod tests {
         assert_eq!(focal.map(|t| t.rest_id).as_deref(), Some("2"));
         assert_eq!(ids(&ancestors), ["1"]);
         assert_eq!(ids(&replies), ["3", "4"]);
+    }
+
+    /// Posts given as (id, the id it answers).
+    fn answering(posts: &[(&str, &str)]) -> Vec<Tweet> {
+        posts
+            .iter()
+            .map(|(id, parent)| {
+                let mut tweet = make_tweet(id, "text");
+                tweet.in_reply_to_tweet_id = (!parent.is_empty()).then(|| parent.to_string());
+                tweet
+            })
+            .collect()
+    }
+
+    #[test]
+    fn ancestors_read_root_first_when_x_sends_them_backwards() {
+        let page = answering(&[("3", "2"), ("2", "1"), ("1", ""), ("4", "3"), ("5", "4")]);
+        let (focal, ancestors, replies) = split_thread(page, "4", false);
+        assert_eq!(focal.map(|t| t.rest_id).as_deref(), Some("4"));
+        assert_eq!(ids(&ancestors), ["1", "2", "3"]);
+        assert_eq!(ids(&replies), ["5"]);
+    }
+
+    #[test]
+    fn ancestors_above_a_missing_post_stay_on_top_oldest_first() {
+        let page = answering(&[("12", "11"), ("10", "9"), ("9", ""), ("13", "12")]);
+        let (_, ancestors, _) = split_thread(page, "13", false);
+        assert_eq!(ids(&ancestors), ["9", "10", "12"]);
+    }
+
+    #[test]
+    fn ancestors_answering_each_other_in_a_circle_are_kept_once() {
+        let page = answering(&[("1", "2"), ("2", "1"), ("3", "2")]);
+        let (_, ancestors, _) = split_thread(page, "3", false);
+        assert_eq!(ids(&ancestors), ["1", "2"]);
     }
 
     #[test]

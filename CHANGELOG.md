@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **A reply opened from a notification stays put while the rest loads.** Once the last replies had been looked for, the post slid down a little and left the cut-off end of the post above it under the title.
+
 - **A conversation reads from the first post down again when replies are sorted by Most liked.** Opening a reply from a notification in that order showed the posts above it backwards, the newest on top and the one that started it all last. X sends them that way; the server now puts them in order by who answers whom.
 
 - **A profile's Posts tab sorts by what the posts did.** The profile's menu orders the posts by newest, oldest, likes, replies, reposts or views, and the choice is remembered. A metric or oldest order sorts every post, the pinned one included; the Replies and Media tabs keep their order.

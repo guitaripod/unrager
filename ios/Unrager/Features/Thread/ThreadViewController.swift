@@ -228,7 +228,23 @@ final class ThreadViewController: UIViewController, TweetActionHandling {
         renderFocalIfAvailable()
         resolveSelfHandle()
         observeDisplayChanges()
+        holdFocalAsRowsChange()
         load()
+    }
+
+    /// Keeps a held focal in place when the list alone grows or shrinks: a
+    /// footer that goes away or a page of replies landing lays out the list
+    /// without laying out this screen, and the list would settle for the
+    /// nearest offset its new height allows.
+    private func holdFocalAsRowsChange() {
+        collectionView.publisher(for: \.contentSize)
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                guard let self, self.focalPin.isHeld else { return }
+                self.scrollFocalToTop()
+            }
+            .store(in: &cancellables)
     }
 
     /// A text-size change re-renders every row; Twemoji art landing re-renders

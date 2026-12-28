@@ -443,7 +443,7 @@ final class MediaViewerViewController: UIViewController {
             bottomShade.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             closeButton.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
             closeButton.leadingAnchor.constraint(
-                equalTo: view.layoutGuide(for: .safeArea(cornerAdaptation: .horizontal)).leadingAnchor, constant: 16),
+                equalTo: view.cornerSafeAreaGuide.leadingAnchor, constant: 16),
             shareButton.topAnchor.constraint(equalTo: closeButton.topAnchor),
             shareButton.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
             saveButton.topAnchor.constraint(equalTo: closeButton.topAnchor),

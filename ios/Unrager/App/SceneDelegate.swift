@@ -39,6 +39,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     /// Puts the window controls in the toolbar, in line with the tab bar,
     /// instead of a permanent strip above it.
+    @available(iOS 26.0, *)
     func preferredWindowingControlStyle(for windowScene: UIWindowScene) -> UIWindowScene.WindowingControlStyle {
         .unified
     }

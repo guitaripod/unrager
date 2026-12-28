@@ -59,7 +59,7 @@ final class AskConversationViewController: UIViewController {
     private let textView = UITextView()
     private let inputBar = UIView()
     private let inputField = UITextField()
-    private let sendButton = UIButton(configuration: .prominentGlass())
+    private let sendButton = UIButton(configuration: .unragerProminentGlass())
     private let retryButton = UIButton(configuration: .tinted())
 
     init(context: Context, initialPrompt: String) {
@@ -171,7 +171,7 @@ final class AskConversationViewController: UIViewController {
     /// The send button sends a follow-up when idle and stops the answer while
     /// one is streaming.
     private func applySendButtonState(streaming: Bool) {
-        var config = UIButton.Configuration.prominentGlass()
+        var config = UIButton.Configuration.unragerProminentGlass()
         config.image = DesignSystem.icon(streaming ? "stop.fill" : "arrow.up", pointSize: 15, weight: .bold)
         config.background.backgroundInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
         sendButton.configuration = config

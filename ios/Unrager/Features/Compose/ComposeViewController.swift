@@ -46,7 +46,7 @@ final class ComposeViewController: UIViewController {
     private lazy var cancelButton = UIBarButtonItem(
         barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
     private lazy var postButton = UIBarButtonItem(
-        title: "Post", style: .prominent, target: self, action: #selector(post))
+        title: "Post", style: .unragerProminent, target: self, action: #selector(post))
     private lazy var photoButton: UIBarButtonItem = {
         let item = UIBarButtonItem(
             image: DesignSystem.icon("photo.on.rectangle"),
@@ -57,7 +57,7 @@ final class ComposeViewController: UIViewController {
     /// Post and Add photo again, for the iPad keyboard's shortcut bar: a bar
     /// item lives in one bar at a time.
     private lazy var keyboardPostButton = UIBarButtonItem(
-        title: "Post", style: .prominent, target: self, action: #selector(post))
+        title: "Post", style: .unragerProminent, target: self, action: #selector(post))
     private lazy var keyboardPhotoButton: UIBarButtonItem = {
         let item = UIBarButtonItem(
             image: DesignSystem.icon("photo.on.rectangle"),

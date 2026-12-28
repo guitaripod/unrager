@@ -9,7 +9,7 @@ It isn't in the App Store (it runs on your X session), so you build it once on a
 - **The computer that runs unrager**, signed in to x.com in a Chromium browser (Chrome, Brave, Edge, Vivaldi or Arc). Linux or macOS; it can be the same Mac you build on.
 - **Tailscale** on that computer and on your phone (free, [tailscale.com](https://tailscale.com)), so the phone reaches it from anywhere. On the same Wi-Fi at home, the computer's local address works too.
 - **A Mac with Xcode 26 or newer** (App Store, free), and `xcodegen`: `brew install xcodegen`. The Mac is only for building.
-- **An iPhone on iOS 26 or an iPad on iPadOS 26**, and a cable to that Mac.
+- **An iPhone on iOS 18 or newer, or an iPad on iPadOS 18 or newer**, and a cable to that Mac.
 - **An Apple ID.** A free one is enough. (A paid developer account makes the app last a year instead of seven days.)
 
 ## 1. Start the server
@@ -79,7 +79,7 @@ With a free Apple ID the app **stops opening after 7 days**; run the script agai
 | What you see | What to do |
 |---|---|
 | *no iPhone found* | Cable in, phone unlocked, Trust tapped. Unplug and replug it if it still doesn't show. |
-| *the app needs iOS 26* | Update the phone: Settings > General > Software Update. |
+| *the app needs iOS 18* | Update the phone: Settings > General > Software Update. |
 | *Developer Mode is off* | Step 2.1. |
 | *no Apple developer team found* | Xcode > Settings > Accounts: add your Apple ID, then run the script again. |
 | *Apple says that app identifier is taken* | `BUNDLE_ID=com.yourname.unrager ./scripts/install.sh`. |

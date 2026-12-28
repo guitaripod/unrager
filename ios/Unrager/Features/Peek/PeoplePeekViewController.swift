@@ -187,7 +187,7 @@ final class PeoplePeekViewController: UIViewController {
             content.centerYAnchor.constraint(equalTo: container.centerYAnchor, constant: -16),
         ])
 
-        var config = UIButton.Configuration.glass()
+        var config = UIButton.Configuration.unragerGlass()
         config.image = DesignSystem.icon("xmark", pointSize: 12, weight: .bold)
         config.cornerStyle = .capsule
         config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)

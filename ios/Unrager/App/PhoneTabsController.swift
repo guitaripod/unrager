@@ -11,7 +11,7 @@ final class PhoneTabsController: UITabBarController {
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
-        tabBarMinimizeBehavior = .onScrollDown
+        if #available(iOS 26.0, *) { tabBarMinimizeBehavior = .onScrollDown }
     }
 
     override var childForStatusBarStyle: UIViewController? { selectedViewController }

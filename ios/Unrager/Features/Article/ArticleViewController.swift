@@ -39,7 +39,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
     private let conversationButton = UIButton(configuration: .plain())
     private let progressTrack = UIView()
     private let progressFill = UIView()
-    private let backToStart = UIButton(configuration: .glass())
+    private let backToStart = UIButton(configuration: .unragerGlass())
     private var engagementButtons: [String: UIButton] = [:]
 
     private var blockViews: [(block: [ArticleBlock], view: UIView)] = []
@@ -219,7 +219,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
 
         metaLabel.numberOfLines = 1
         metaLabel.setContentHuggingPriority(.required, for: .horizontal)
-        var chip = UIButton.Configuration.glass()
+        var chip = UIButton.Configuration.unragerGlass()
         chip.image = DesignSystem.icon("sparkles", pointSize: 12, weight: .semibold)
         chip.imagePadding = 5
         chip.title = "Summary"
@@ -283,7 +283,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
             engagementButtons[id] = button
             engagementRow.addArrangedSubview(button)
         }
-        var conversation = UIButton.Configuration.glass()
+        var conversation = UIButton.Configuration.unragerGlass()
         conversation.title = "Read the conversation"
         conversation.image = DesignSystem.icon("text.bubble", pointSize: 15)
         conversation.imagePadding = 8
@@ -321,7 +321,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
     }
 
     private func buildBackToStart() {
-        var config = UIButton.Configuration.glass()
+        var config = UIButton.Configuration.unragerGlass()
         config.title = "Start from the top"
         config.image = DesignSystem.icon("arrow.up", pointSize: 13, weight: .semibold)
         config.imagePadding = 6
@@ -1144,10 +1144,10 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
             if navigationItem.title != article.title { navigationItem.title = article.title }
             let left = Int((Double(article.readingMinutes) * Double(1 - fraction)).rounded(.up))
             let subtitle = fraction > 0.985 ? "Finished" : (left <= 1 ? "Less than a minute left" : "\(left) min left")
-            if navigationItem.subtitle != subtitle { navigationItem.subtitle = subtitle }
+            if navigationItem.secondLine != subtitle { navigationItem.secondLine = subtitle }
         } else if navigationItem.title != nil {
             navigationItem.title = nil
-            navigationItem.subtitle = nil
+            navigationItem.secondLine = nil
         }
     }
 

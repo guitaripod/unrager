@@ -162,7 +162,7 @@ final class TabChromeBar: UIView {
         // A window that isn't full screen keeps its controls in its top
         // leading corner, right where the wordmark sits: the header starts
         // after them.
-        let corner = layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))
+        let corner = cornerSafeAreaGuide
         NSLayoutConstraint.activate([
             edgeWidth,
             header.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 20),

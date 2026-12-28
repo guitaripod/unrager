@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **The app runs on iOS 18.** Phones that stop there, such as the iPhone XS, get the whole app, with the system's frosted material where newer versions draw Liquid Glass.
+
 - **A reply opened from a notification stays put while the rest loads.** Once the last replies had been looked for, the post slid down a little and left the cut-off end of the post above it under the title.
 
 - **A conversation reads from the first post down again when replies are sorted by Most liked.** Opening a reply from a notification in that order showed the posts above it backwards, the newest on top and the one that started it all last. X sends them that way; the server now puts them in order by who answers whom.

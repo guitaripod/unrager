@@ -11,7 +11,7 @@ final class ArticleTextSettingsViewController: UIViewController {
     private let slider = UISlider()
     private var typefaceButtons: [ArticleReaderSettings.Typeface: UIButton] = [:]
     private var themeButtons: [ArticleReaderSettings.Theme: UIButton] = [:]
-    private let resetButton = UIButton(configuration: .glass())
+    private let resetButton = UIButton(configuration: .unragerGlass())
     private let selection = UISelectionFeedbackGenerator()
 
     init(settings: ArticleReaderSettings) {
@@ -147,12 +147,12 @@ final class ArticleTextSettingsViewController: UIViewController {
     }
 
     private func footer() -> UIView {
-        var reset = UIButton.Configuration.glass()
+        var reset = UIButton.Configuration.unragerGlass()
         reset.title = "Reset"
         reset.cornerStyle = .capsule
         resetButton.configuration = reset
         resetButton.addAction(UIAction { [weak self] _ in self?.resetAll() }, for: .touchUpInside)
-        var done = UIButton.Configuration.prominentGlass()
+        var done = UIButton.Configuration.unragerProminentGlass()
         done.title = "Done"
         done.cornerStyle = .capsule
         let doneButton = UIButton(configuration: done)

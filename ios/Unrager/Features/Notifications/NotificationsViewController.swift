@@ -16,7 +16,7 @@ final class NotificationsViewController: UIViewController {
     private let emptyState = EmptyStateView()
     private let skeleton = NotificationSkeletonView()
     private let chipBar: NotificationChipBar
-    private let newPill = UIButton(configuration: .prominentGlass())
+    private let newPill = UIButton(configuration: .unragerProminentGlass())
     private let followLoader = FollowStateLoader()
     private let likes = NotificationLikes()
     private var cursor: String?
@@ -461,10 +461,7 @@ final class NotificationsViewController: UIViewController {
             newPill.topAnchor.constraint(equalTo: chipBar.bottomAnchor, constant: DesignSystem.Spacing.s),
             newPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
         ])
-        let edge = UIScrollEdgeElementContainerInteraction()
-        edge.scrollView = collectionView
-        edge.edge = .top
-        chipBar.addInteraction(edge)
+        chipBar.softenTopEdge(of: collectionView)
         chipBar.onSelect = { [weak self] category in self?.setCategory(category) }
         emptyState.onRetry = { [weak self] in self?.reload() }
         emptyState.isHidden = true
@@ -715,7 +712,7 @@ final class NotificationsViewController: UIViewController {
     // MARK: - New-arrivals pill
 
     private func configureNewPill() {
-        var config = UIButton.Configuration.prominentGlass()
+        var config = UIButton.Configuration.unragerProminentGlass()
         config.cornerStyle = .capsule
         config.image = DesignSystem.icon("arrow.up", pointSize: 12, weight: .bold)
         config.imagePadding = 6

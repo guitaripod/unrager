@@ -26,7 +26,7 @@ final class ClipControlsView: UIView {
         for button in [playButton, muteButton] {
             button.configuration?.baseForegroundColor = .white
             button.configuration?.contentInsets = .zero
-            button.configuration?.symbolContentTransition = UISymbolContentTransition(.replace)
+            button.configuration?.replaceSymbolsInPlace()
         }
         playButton.addAction(UIAction { [weak self] _ in self?.onTogglePlay?() }, for: .touchUpInside)
         muteButton.addAction(UIAction { [weak self] _ in self?.onToggleMute?() }, for: .touchUpInside)

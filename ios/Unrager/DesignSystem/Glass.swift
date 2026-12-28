@@ -1,22 +1,31 @@
 import UIKit
 
-/// iOS 26 Liquid Glass helpers. Deployment target is 26.0, so glass is the
-/// baseline; these keep adoption consistent and in one place.
+/// iOS 26 Liquid Glass helpers, with a system material standing in on iOS 18.
+/// Glass is the baseline; these keep adoption consistent and in one place.
 ///
 /// Rules followed throughout the app (from the WWDC 25 sessions):
 /// glass lives on the *navigation layer* only — never inside collection-view
 /// cells (off-screen render passes would wreck scroll performance). System
 /// bars get glass automatically by leaving their backgrounds untouched.
 extension UIVisualEffectView {
-    static func glass(_ style: UIGlassEffect.Style = .regular,
-                      tint: UIColor? = nil,
-                      interactive: Bool = false) -> UIVisualEffectView {
+    static func glass(tint: UIColor? = nil, interactive: Bool = false) -> UIVisualEffectView {
         let view = UIVisualEffectView()
-        let effect = UIGlassEffect(style: style)
-        effect.isInteractive = interactive
-        if let tint { effect.tintColor = tint }
-        view.effect = effect
+        view.setGlass(tint: tint, interactive: interactive)
         return view
+    }
+
+    /// Dresses the view in glass, or in the system material on iOS 18, where
+    /// the tint is a wash over it.
+    func setGlass(tint: UIColor? = nil, interactive: Bool = false) {
+        if #available(iOS 26.0, *) {
+            let glass = UIGlassEffect(style: .regular)
+            glass.isInteractive = interactive
+            if let tint { glass.tintColor = tint }
+            effect = glass
+        } else {
+            effect = UIBlurEffect(style: .systemMaterial)
+            contentView.backgroundColor = tint
+        }
     }
 }
 
@@ -68,21 +77,52 @@ final class NoticeGlassView: UIView {
 extension UIView {
     /// Concentric corners so nested glass stays parallel to its container.
     func setConcentricCorners(minimum: CGFloat) {
-        cornerConfiguration = .corners(radius: .containerConcentric(minimum: minimum))
+        if #available(iOS 26.0, *) {
+            cornerConfiguration = .corners(radius: .containerConcentric(minimum: minimum))
+        } else {
+            setLayerCorners(minimum)
+        }
     }
 
     func setCapsuleCorners() {
-        cornerConfiguration = .capsule()
+        if #available(iOS 26.0, *) {
+            cornerConfiguration = .capsule()
+        } else {
+            CapsuleCornerView.install(in: self)
+        }
     }
 
     func setFixedCorners(_ radius: CGFloat) {
-        cornerConfiguration = .corners(radius: .fixed(radius))
+        if #available(iOS 26.0, *) {
+            cornerConfiguration = .corners(radius: .fixed(radius))
+        } else {
+            setLayerCorners(radius)
+        }
+    }
+
+    fileprivate func setLayerCorners(_ radius: CGFloat) {
+        layer.cornerRadius = radius
+        layer.cornerCurve = .continuous
+        if self is UIVisualEffectView { clipsToBounds = true }
     }
 }
 
 extension UIButton.Configuration {
     /// Standard glass control.
-    static func unragerGlass() -> UIButton.Configuration { .glass() }
+    static func unragerGlass() -> UIButton.Configuration {
+        if #available(iOS 26.0, *) { return .glass() }
+        var config = UIButton.Configuration.gray()
+        config.cornerStyle = .capsule
+        config.background.visualEffect = UIBlurEffect(style: .systemMaterial)
+        config.background.backgroundColor = .clear
+        config.baseForegroundColor = .label
+        return config
+    }
     /// App-tinted prominent glass — reserved for the floating compose button.
-    static func unragerProminentGlass() -> UIButton.Configuration { .prominentGlass() }
+    static func unragerProminentGlass() -> UIButton.Configuration {
+        if #available(iOS 26.0, *) { return .prominentGlass() }
+        var config = UIButton.Configuration.filled()
+        config.cornerStyle = .capsule
+        return config
+    }
 }

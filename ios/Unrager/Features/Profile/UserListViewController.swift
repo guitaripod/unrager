@@ -39,7 +39,7 @@ final class UserListViewController: PagedUserListViewController {
         self.mode = mode
         super.init(nibName: nil, bundle: nil)
         title = mode.title
-        navigationItem.subtitle = "@\(user.handle)"
+        navigationItem.secondLine = "@\(user.handle)"
     }
 
     /// Opens by id/handle only (debug router); the server resolves either.

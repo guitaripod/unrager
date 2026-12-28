@@ -53,7 +53,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
     /// without taking any space, so nothing on screen ever moves, and it is
     /// non-interactive: taps pass straight through. Hidden on non-Home feeds
     /// and while the buffer is cold.
-    private let freshnessPill = UIVisualEffectView(effect: UIGlassEffect())
+    private let freshnessPill = UIVisualEffectView.glass()
     private let freshnessLabel = UILabel()
     /// Re-derives the "updated Nm ago" pill while the feed is on screen, so it
     /// climbs live instead of freezing at the value from the last load.
@@ -670,7 +670,10 @@ class FeedViewController: UIViewController, TweetActionHandling {
 
     /// How far above the feed's top edge the navigation bar's controls are
     /// centred: the pill sits between them, over nothing.
-    private static let navBarCentreInset: CGFloat = 31
+    private static var navBarCentreInset: CGFloat {
+        if #available(iOS 26.0, *) { return 31 }
+        return 22
+    }
 
     /// Builds the freshness pill: a dim caption on a glass capsule, centred in
     /// the navigation bar between its two controls and non-interactive.

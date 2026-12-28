@@ -6,6 +6,7 @@ import UIKit
 enum AppMenu {
     @MainActor
     static func install() {
+        guard #available(iOS 26.0, *) else { return rebuild() }
         let configuration = UIMainMenuSystem.Configuration()
         configuration.printingPreference = .removed
         configuration.inspectorPreference = .removed
@@ -20,14 +21,31 @@ enum AppMenu {
 
     @MainActor
     static func rebuild() {
-        UIMainMenuSystem.shared.setNeedsRebuild()
+        if #available(iOS 26.0, *) {
+            UIMainMenuSystem.shared.setNeedsRebuild()
+        } else {
+            UIMenuSystem.main.setNeedsRebuild()
+        }
+    }
+
+    /// The same menus before iOS 26, where the app delegate's `buildMenu(with:)`
+    /// fills the main menu system.
+    @MainActor
+    static func buildLegacy(_ builder: any UIMenuBuilder) {
+        if #available(iOS 26.0, *) { return }
+        guard builder.system == .main else { return }
+        build(builder)
     }
 
     @MainActor
     private static func build(_ builder: any UIMenuBuilder) {
         builder.insertChild(viewActions(), atStartOfMenu: .view)
         builder.insertChild(tabMenu(), atStartOfMenu: .view)
-        builder.insertChild(newPostMenu(), atStartOfMenu: .newItem)
+        if #available(iOS 26.0, *) {
+            builder.insertChild(newPostMenu(), atStartOfMenu: .newItem)
+        } else {
+            builder.insertChild(newPostMenu(), atStartOfMenu: .file)
+        }
     }
 
     @MainActor

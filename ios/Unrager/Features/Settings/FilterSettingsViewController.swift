@@ -23,7 +23,7 @@ final class FilterSettingsViewController: UIViewController {
     private let content = UIStackView()
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
     private lazy var saveButton = UIBarButtonItem(
-        title: "Save", style: .prominent, target: self, action: #selector(save))
+        title: "Save", style: .unragerProminent, target: self, action: #selector(save))
     private lazy var cancelButton = UIBarButtonItem(
         title: "Cancel", style: .plain, target: self, action: #selector(cancel))
 

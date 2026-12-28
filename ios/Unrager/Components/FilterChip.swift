@@ -106,10 +106,7 @@ final class ChipControl: UIControl {
     }
 
     private func refresh() {
-        let effect = UIGlassEffect(style: .regular)
-        effect.isInteractive = true
-        if isChosen { effect.tintColor = tint }
-        glass.effect = effect
+        glass.setGlass(tint: isChosen ? tint : nil, interactive: true)
         let color: UIColor = isChosen ? .white : DesignSystem.Color.label
         let text = NSMutableAttributedString(string: title, attributes: [
             .font: DesignSystem.Typography.system(14, weight: .semibold), .foregroundColor: color,

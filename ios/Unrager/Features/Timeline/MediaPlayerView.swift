@@ -78,7 +78,7 @@ final class MediaPlayerView: UIView {
         config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
         config.background.backgroundColor = UIColor.black.withAlphaComponent(0.5)
         config.baseForegroundColor = .white
-        config.symbolContentTransition = UISymbolContentTransition(.replace)
+        config.replaceSymbolsInPlace()
         muteButton.configuration = config
         muteButton.translatesAutoresizingMaskIntoConstraints = false
         muteButton.isHidden = true

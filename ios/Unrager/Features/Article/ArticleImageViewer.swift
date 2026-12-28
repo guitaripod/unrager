@@ -8,8 +8,8 @@ final class ArticleImageViewer: UIViewController, UIScrollViewDelegate {
     private let placeholder: UIImage?
     private let scroll = UIScrollView()
     private let imageView = UIImageView()
-    private let closeButton = UIButton(configuration: .glass())
-    private let shareButton = UIButton(configuration: .glass())
+    private let closeButton = UIButton(configuration: .unragerGlass())
+    private let shareButton = UIButton(configuration: .unragerGlass())
     private var loadTask: Task<Void, Never>?
 
     /// The largest a picture is decoded at, in pixels on its long side.
@@ -75,7 +75,7 @@ final class ArticleImageViewer: UIViewController, UIScrollViewDelegate {
     }
 
     private func configure(_ button: UIButton, symbol: String, label: String, action: @escaping () -> Void) {
-        var config = UIButton.Configuration.glass()
+        var config = UIButton.Configuration.unragerGlass()
         config.image = DesignSystem.icon(symbol, pointSize: 16, weight: .semibold)
         config.cornerStyle = .capsule
         config.baseForegroundColor = .white

@@ -91,7 +91,7 @@ final class NotificationToast: UIView {
         let fillWidth = widthAnchor.constraint(
             equalTo: host.safeAreaLayoutGuide.widthAnchor, constant: -2 * DesignSystem.Spacing.m)
         fillWidth.priority = .defaultHigh
-        let dodge = host.layoutGuide(for: .margins(cornerAdaptation: .horizontal))
+        let dodge = host.cornerMarginsGuide
         NSLayoutConstraint.activate([
             top,
             centerXAnchor.constraint(equalTo: host.centerXAnchor),

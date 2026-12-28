@@ -43,7 +43,7 @@ require_tool() {
   command -v "$1" >/dev/null 2>&1 || fail "$1 isn't installed." "$2"
 }
 
-# Checks the Mac has what building an iOS 26 app takes.
+# Checks the Mac has what building the app takes.
 check_tools() {
   [[ "$(uname)" == "Darwin" ]] || fail "the iPhone app can only be built on a Mac with Xcode."
   require_tool xcodebuild "Install Xcode from the App Store, open it once, and accept the license."
@@ -51,7 +51,7 @@ check_tools() {
   require_tool python3 "Install the command line tools with: xcode-select --install"
   local major
   major="$(xcodebuild -version | sed -n '1s/^Xcode \([0-9]*\).*/\1/p')"
-  [[ "${major:-0}" -ge 26 ]] || fail "Xcode ${major:-?} is too old; the app needs Xcode 26 or newer (iOS 26)."
+  [[ "${major:-0}" -ge 26 ]] || fail "Xcode ${major:-?} is too old; the app needs Xcode 26 or newer."
 }
 
 # Prints "udid<TAB>name<TAB>developer-mode<TAB>iOS version" for every paired,
@@ -89,7 +89,7 @@ PY
 find_device() {
   local count phones paired
   paired="$(list_iphones)"
-  PHONES="$(awk -F'\t' '{ split($4, v, "."); if ($4 == "" || v[1] >= 26) print }' <<<"$paired")"
+  PHONES="$(awk -F'\t' '{ split($4, v, "."); if ($4 == "" || v[1] >= 18) print }' <<<"$paired")"
   phones="$PHONES"
   if [[ -n "${UDID:-}" ]]; then
     DEVICE_NAME="$(awk -F'\t' -v id="$UDID" '$1 == id { print $2 }' <<<"$phones")"
@@ -98,7 +98,7 @@ find_device() {
   fi
   count="$(grep -c . <<<"$phones" || true)"
   if [[ "$count" -eq 0 && -n "$paired" ]]; then
-    fail "the app needs iOS 26 and no paired iPhone has it:" \
+    fail "the app needs iOS 18 and no paired iPhone has it:" \
       "$(awk -F'\t' '{ printf "  %s (iOS %s)\n", $2, $4 }' <<<"$paired")" \
       "Update the phone in Settings > General > Software Update."
   elif [[ "$count" -eq 0 ]]; then

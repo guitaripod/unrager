@@ -718,10 +718,7 @@ final class PinnedTabsView: UIVisualEffectView {
 
     init() {
         super.init(effect: nil)
-        let glass = UIGlassEffect(style: .regular)
-        glass.isInteractive = true
-        glass.tintColor = DesignSystem.Color.background.withAlphaComponent(0.6)
-        effect = glass
+        setGlass(tint: DesignSystem.Color.background.withAlphaComponent(0.6), interactive: true)
         setCapsuleCorners()
         strip.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(strip)

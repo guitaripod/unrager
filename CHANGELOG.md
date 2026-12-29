@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **The sidebar's head shows Unrager's icon as a solid thing.** It turns around once when the sidebar opens and spins under a finger; a tap still opens your profile.
+
 - **The app runs on iOS 18.** Phones that stop there, such as the iPhone XS, get the whole app, with the system's frosted material where newer versions draw Liquid Glass.
 
 - **A reply opened from a notification stays put while the rest loads.** Once the last replies had been looked for, the post slid down a little and left the cut-off end of the post above it under the title.

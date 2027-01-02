@@ -256,9 +256,8 @@ class FeedViewController: UIViewController, TweetActionHandling {
         applyGridMode()
     }
 
-    /// Whether the iPad's chrome carries the compose button — the rail's Post,
-    /// or the round button that rides with the floating bar. Where it does, the
-    /// feed keeps its own floating button out of the way: two ways to compose
+    /// Whether the iPad's chrome carries the compose button, as a round one of
+    /// its own. Where it does, the feed keeps its own floating button out of the way: two ways to compose
     /// in one window is one too many.
     func setChromeCarriesCompose(_ carries: Bool) {}
 
@@ -276,7 +275,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
     /// The width the board lays its cards out in: the window, up to the width
     /// its columns need, so a huge window doesn't stretch three cards across it.
     private var boardWidth: CGFloat {
-        max(0, min(view.bounds.width - 20, boardProfile.maximumWidth))
+        max(0, min(view.clearWidth - 20, boardProfile.maximumWidth))
     }
 
     /// Puts the feed in the board or the list for the window it has now, and
@@ -456,6 +455,17 @@ class FeedViewController: UIViewController, TweetActionHandling {
         super.viewDidLayoutSubviews()
         positionSkeleton()
         reconfigureForWidthChange()
+        standStraight()
+    }
+
+    /// Puts the list back against its own leading edge. It only scrolls up and
+    /// down, but UIKit keeps what was on screen in place when the safe area
+    /// moves, and a page pushed as the sidebar takes its column was left
+    /// scrolled sideways by the sidebar's width.
+    private func standStraight() {
+        let edge = -collectionView.adjustedContentInset.left
+        guard abs(collectionView.contentOffset.x - edge) > 0.5 else { return }
+        collectionView.contentOffset.x = edge
     }
 
     /// Rows measure their media and body against the list width when configured,
@@ -619,8 +629,8 @@ class FeedViewController: UIViewController, TweetActionHandling {
         boardPins = [
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            collectionView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            collectionView.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -20).priority(.defaultHigh),
+            collectionView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            collectionView.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -20).priority(.defaultHigh),
             cap,
         ]
         if usesGrid {
@@ -660,9 +670,9 @@ class FeedViewController: UIViewController, TweetActionHandling {
         collectingLabel.isHidden = true
         view.addManaged(collectingLabel)
         NSLayoutConstraint.activate([
-            loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            loadingIndicator.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            collectingLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            collectingLabel.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             collectingLabel.topAnchor.constraint(equalTo: loadingIndicator.bottomAnchor, constant: DesignSystem.Spacing.m),
         ])
 
@@ -691,7 +701,7 @@ class FeedViewController: UIViewController, TweetActionHandling {
             equalTo: view.safeAreaLayoutGuide.topAnchor, constant: -Self.navBarCentreInset)
         freshnessUnderBar = freshnessPill.topAnchor.constraint(
             equalTo: view.safeAreaLayoutGuide.topAnchor, constant: DesignSystem.Spacing.s)
-        freshnessCentre = freshnessPill.centerXAnchor.constraint(equalTo: view.centerXAnchor)
+        freshnessCentre = freshnessPill.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor)
         NSLayoutConstraint.activate([
             freshnessCentre,
             freshnessInBar,

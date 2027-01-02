@@ -5,8 +5,8 @@ import UnragerKit
 /// Settings → Edit Tabs), each its own navigation stack, and the routing that
 /// puts a tapped post, a notification or a deep link where the reader can see
 /// it. The chrome around the tabs is the platform's: the native bar on iPhone,
-/// a rail on a landscape iPad window and a floating bar on a portrait or narrow
-/// one. A post opens on the tab's own stack everywhere (`PostOpening`).
+/// and on iPad a standing sidebar in a wide window and a floating bar in any
+/// other. `AppSidebar` is the one sidebar of them all. A post opens on the tab's own stack everywhere (`PostOpening`).
 ///
 /// Routing, badges, toasts and the hardware keyboard live here rather than in
 /// either chrome, so both behave the same and the commands have one home.
@@ -19,8 +19,8 @@ final class RootViewController: UIViewController {
 
     private var phoneChrome: PhoneTabsController?
     private var padChrome: PadTabsController?
-    /// The iPad's rail, on the phone: a panel a swipe from the left pulls over a tab's first screen.
-    private var phoneSidebar: PhoneSidebar?
+    /// The app's sidebar: a drawer over a tab's first screen, or a column of a wide iPad window.
+    private var sidebar: AppSidebar?
     /// Timestamp of the last re-tap on the active Home tab; a second re-tap
     /// within the window is treated as a double-tap and toggles For You ↔
     /// Following.
@@ -37,7 +37,7 @@ final class RootViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        phoneSidebar?.warm()
+        sidebar?.warm()
     }
 
     // MARK: - Tabs
@@ -55,9 +55,9 @@ final class RootViewController: UIViewController {
         return stacks[index] as? UINavigationController
     }
 
-    /// Opens the iPhone's sidebar once the first screen has settled.
+    /// Opens the sidebar's drawer once the first screen has settled.
     func debugOpenSidebar() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.phoneSidebar?.sidebar.open() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.sidebar?.engine.open() }
     }
     #endif
 
@@ -66,7 +66,7 @@ final class RootViewController: UIViewController {
         get { currentIndex }
         set {
             guard newValue != currentIndex, stacks.indices.contains(newValue) else { return }
-            phoneSidebar?.sidebar.leave()
+            sidebar?.engine.leave()
             currentIndex = newValue
             phoneChrome?.selectedIndex = newValue
             padChrome?.select(newValue)
@@ -78,16 +78,20 @@ final class RootViewController: UIViewController {
         stacks.indices.contains(currentIndex) ? stacks[currentIndex] : nil
     }
 
-    /// The iPad's rail, floating bar, board and dock; the phone's native tab bar.
+    /// The iPad's split view, floating bar, board and dock; the phone's native tab bar.
     private var usesPadChrome: Bool { traitCollection.userInterfaceIdiom == .pad }
 
     private func installChrome() {
+        let sidebar = AppSidebar(root: self)
+        self.sidebar = sidebar
         if usesPadChrome {
             let chrome = PadTabsController()
             chrome.onSelect = { [weak self] index in self?.chromeChose(index) }
             chrome.onReselect = { [weak self] index in self?.chromeReselected(index) }
             chrome.onCompose = { [weak self] in self?.newTweetCommand() }
             chrome.composeMenu = { [weak self] in self?.composeMenuElements() ?? [] }
+            chrome.makeSidebarColumn = { [weak sidebar] in sidebar?.makeColumn() ?? UIViewController() }
+            chrome.onArrangementChange = { [weak sidebar] in sidebar?.arrangementChanged() }
             addChild(chrome)
             view.addManaged(chrome.view)
             chrome.view.pinEdges(to: view)
@@ -102,15 +106,13 @@ final class RootViewController: UIViewController {
             chrome.view.pinEdges(to: view)
             chrome.didMove(toParent: self)
             phoneChrome = chrome
-            let sidebar = PhoneSidebar(root: self)
-            sidebar.install()
-            phoneSidebar = sidebar
         }
+        sidebar.install()
     }
 
     private func installStacks() {
         if let padChrome {
-            padChrome.setControllers(stacks, tabs: selectedTabs, selected: currentIndex)
+            padChrome.setControllers(stacks.compactMap { $0 as? UINavigationController }, tabs: selectedTabs, selected: currentIndex)
         } else {
             phoneChrome?.setControllers(stacks, selected: currentIndex)
         }
@@ -144,7 +146,7 @@ final class RootViewController: UIViewController {
         installStacks()
         AppMenu.rebuild()
         refreshWindowTitle()
-        phoneSidebar?.reload()
+        sidebar?.reload()
     }
 
     private func chromeChose(_ index: Int) {
@@ -201,6 +203,46 @@ final class RootViewController: UIViewController {
         return screen
     }
 
+    /// Whether the sidebar stands in a column of this window, open or closed.
+    var standsSidebar: Bool { padChrome?.standsSidebar ?? false }
+
+    /// The place without a tab of its own that is open over the tab in front,
+    /// and the screen that shows it.
+    private weak var pushedScreen: UIViewController?
+    private var pushedTab: TabItem?
+
+    var pushedPlace: TabItem? {
+        guard let pushedScreen, (selectedViewController as? UINavigationController)?.viewControllers.contains(pushedScreen) == true
+        else { return nil }
+        return pushedTab
+    }
+
+    /// Goes to `tab` as the sidebar does: a tab as it was left, or back at its
+    /// list when it is in front already, and a place the bar lacks once, however
+    /// often its row is tapped in a sidebar that stays out.
+    func goToPlace(_ tab: TabItem) {
+        let front = selectedViewController as? UINavigationController
+        if selectedTabs.contains(tab) {
+            if stack(of: tab) === front { front?.popToRootViewController(animated: true) }
+            show(tab)
+            return
+        }
+        if pushedPlace == tab, let pushedScreen {
+            front?.popToViewController(pushedScreen, animated: true)
+            return
+        }
+        if pushedPlace != nil { front?.popToRootViewController(animated: false) }
+        pushedScreen = show(tab)
+        pushedTab = tab
+    }
+
+    /// Brings `tab`'s own list in front, with nothing open over it.
+    @discardableResult
+    func showList(of tab: TabItem) -> UIViewController? {
+        stack(of: tab)?.popToRootViewController(animated: false)
+        return show(tab)
+    }
+
     /// Settings, which the bar always carries, at its list with `page` pushed over it.
     func openSettings(_ page: SettingsPage?) {
         guard let index = selectedTabs.firstIndex(of: .settings), let stack = stack(of: .settings) else { return }
@@ -254,7 +296,7 @@ final class RootViewController: UIViewController {
 
     private func presentCompose(opensPhotoPicker: Bool = false) {
         guard presentedViewController == nil else { return }
-        phoneSidebar?.sidebar.leave()
+        sidebar?.engine.leave()
         let compose = ComposeViewController(mode: .new, opensPhotoPicker: opensPhotoPicker)
         present(UINavigationController.sheet(rootViewController: compose), animated: true)
     }
@@ -291,15 +333,19 @@ final class RootViewController: UIViewController {
         (nav?.viewControllers.first as? SearchViewController)?.focusSearchField()
     }
 
-    /// Hides or shows the iPad's sidebar, the way the system sidebars toggle.
+    /// Hides or shows the sidebar, standing or drawer, the way the system's toggle.
     @objc func toggleSidebarCommand() {
-        padChrome?.toggleSidebar()
+        if standsSidebar {
+            padChrome?.toggleSidebar()
+        } else {
+            sidebar?.engine.toggle()
+        }
     }
 
     override func validate(_ command: UICommand) {
         switch command.action {
         case #selector(toggleSidebarCommand):
-            command.attributes = padChrome?.windowHasSidebar == true ? [] : .disabled
+            command.attributes = presentedViewController == nil ? [] : .disabled
         case #selector(newTweetCommand):
             command.attributes = presentedViewController == nil ? [] : .disabled
         case #selector(refreshCommand):
@@ -324,6 +370,7 @@ final class RootViewController: UIViewController {
     func refreshWindowTitle() {
         padChrome?.refreshItems()
         padChrome?.refreshBoard()
+        sidebar?.stand()
         guard let scene = view.window?.windowScene else { return }
         let nav = selectedViewController as? UINavigationController
         let pushed = (nav?.viewControllers.count ?? 0) > 1
@@ -356,7 +403,7 @@ final class RootViewController: UIViewController {
         item.badgeColor = DesignSystem.Color.badge
         item.badgeValue = value
         padChrome?.refreshItems()
-        phoneSidebar?.reload()
+        sidebar?.reload()
     }
 
     private weak var activeToast: NotificationToast?
@@ -445,7 +492,7 @@ final class RootViewController: UIViewController {
     /// presented, after closing the sheets when something is, and once the
     /// sheet closes on its own when it holds unsaved work.
     private func afterClosingSheets(_ route: @escaping () -> Void) {
-        phoneSidebar?.sidebar.leave()
+        sidebar?.engine.leave()
         guard let presented = presentedViewController else {
             pendingRoute = nil
             route()
@@ -490,7 +537,7 @@ extension RootViewController: UINavigationControllerDelegate {
         _ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool
     ) {
         padChrome?.stackWillShow(navigationController)
-        phoneSidebar?.sidebar.offerButton(on: viewController)
+        sidebar?.engine.offerButton(on: viewController)
     }
 
     func navigationController(
@@ -498,7 +545,7 @@ extension RootViewController: UINavigationControllerDelegate {
     ) {
         refreshWindowTitle()
         padChrome?.refreshBoard()
-        phoneSidebar?.shown(viewController, in: navigationController)
+        sidebar?.shown(viewController, in: navigationController)
     }
 }
 

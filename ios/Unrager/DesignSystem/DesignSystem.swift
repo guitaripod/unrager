@@ -17,7 +17,7 @@ enum DesignSystem {
             }
         }
         static var background: UIColor { .systemBackground }
-        /// The iPad rail's own surface: a step off the page, so the sidebar and
+        /// The sidebar's own surface: a step off the page, so the sidebar and
         /// the content beside it read as two columns rather than one sheet.
         static var sidebar: UIColor { .secondarySystemBackground }
         static var elevatedBackground: UIColor { .secondarySystemBackground }
@@ -70,8 +70,8 @@ enum DesignSystem {
     }
 
     /// The look Midgar's components take from Unrager, the iPhone's sidebar
-    /// first: the accent, and the rail's own surface under the panel's glass,
-    /// so the phone's sidebar reads as the iPad's rail.
+    /// first: the accent, and the sidebar's own surface under the panel's glass,
+    /// so drawer and column read as one sidebar.
     static var midgarTheme: MidgarTheme {
         MidgarTheme(
             accent: MidgarColor(Color.accent),

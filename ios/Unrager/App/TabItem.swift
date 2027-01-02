@@ -91,11 +91,6 @@ enum TabItem: String, CaseIterable, Sendable {
 
     @MainActor
     func makeViewController() -> UIViewController {
-        if self == .settings, UIDevice.current.userInterfaceIdiom == .pad {
-            let split = SettingsSplitViewController()
-            split.tabBarItem = UITabBarItem(title: title, image: DesignSystem.icon(symbol), selectedImage: nil)
-            return split
-        }
         let root = makeRoot()
         root.title = title
         root.tabBarItem = UITabBarItem(title: title, image: DesignSystem.icon(symbol), selectedImage: nil)
@@ -120,8 +115,8 @@ enum TabItem: String, CaseIterable, Sendable {
     }
 }
 
-/// The pages Settings opens from its list that the sidebars list too: the
-/// iPad's rail under Settings and the iPhone's sidebar in a section of its own.
+/// The pages Settings opens from its list that the sidebar lists too, in a
+/// section of their own.
 enum SettingsPage: String, CaseIterable, Sendable {
     case filter
     case notifications

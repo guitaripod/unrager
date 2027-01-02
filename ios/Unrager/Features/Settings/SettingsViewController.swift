@@ -9,11 +9,6 @@ final class SettingsViewController: UIViewController {
     enum Section: Int, CaseIterable {
         case hero, server, reading, appearance, writing, notifications, data, about
 
-        /// The name the index gives this section.
-        var indexTitle: String {
-            header ?? "Account"
-        }
-
         var header: String? {
             switch self {
             case .hero: return nil
@@ -63,35 +58,6 @@ final class SettingsViewController: UIViewController {
 
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
-    /// On a window with room, the sections become an index down the left and
-    /// the chosen one's rows fill the right: a settings list that uses an
-    /// iPad's width instead of scrolling a phone's column.
-    /// Which section the rows show. The index that picks it is the split view's
-    /// own sidebar when this screen is hosted there, and this screen's own
-    /// scrolling list of every section when it stands alone.
-    var chosen: Section = .server {
-        didSet { refreshIfLoaded() }
-    }
-
-    /// Whether the screen is its own settings tab (one list of every section) or
-    /// the rows half of `SettingsSplitViewController`.
-    var standsAlone = true {
-        didSet { refreshIfLoaded() }
-    }
-
-    /// State can be set before the rows exist (the split view builds them on
-    /// demand), so the first snapshot is the one `viewDidLoad` applies.
-    private func refreshIfLoaded() {
-        guard isViewLoaded, dataSource != nil else { return }
-        title = standsAlone ? "Settings" : chosen.indexTitle
-        applySnapshot()
-    }
-
-    /// Told when the server check or the summaries change, so an index built
-    /// elsewhere can stay in step.
-    var onStateChange: (() -> Void)?
-
-    private var displayedSections: [Section] { standsAlone ? Section.allCases : [chosen] }
     private var connection = Connection.checking
     private var account: SettingsAccount?
     private var imageCacheBytes: Int?
@@ -106,7 +72,7 @@ final class SettingsViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = standsAlone ? "Settings" : chosen.indexTitle
+        title = "Settings"
         view.backgroundColor = DesignSystem.Color.background
         navigationItem.largeTitleDisplayMode = .never
         configureCollectionView()
@@ -168,9 +134,9 @@ final class SettingsViewController: UIViewController {
         configuration.headerMode = .supplementary
         configuration.footerMode = .supplementary
         configuration.backgroundColor = DesignSystem.Color.background
-        let layout = UICollectionViewCompositionalLayout { [weak self] index, environment in
+        let layout = UICollectionViewCompositionalLayout { index, environment in
             var configuration = configuration
-            let section = self?.displayedSections.indices.contains(index) == true ? self?.displayedSections[index] : nil
+            let section = Section.allCases.indices.contains(index) ? Section.allCases[index] : nil
             configuration.headerMode = section?.header == nil ? .none : .supplementary
             configuration.footerMode = section?.footer == nil ? .none : .supplementary
             let list = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
@@ -229,19 +195,18 @@ final class SettingsViewController: UIViewController {
 
     private func applySnapshot() {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        let sections = displayedSections.filter { !items(of: $0).isEmpty }
+        let sections = Section.allCases.filter { !items(of: $0).isEmpty }
         snapshot.appendSections(sections)
         for section in sections {
             snapshot.appendItems(items(of: section), toSection: section)
         }
         dataSource.apply(snapshot, animatingDifferences: false)
-        onStateChange?()
     }
 
     private func items(of section: Section) -> [Item] {
         switch section {
         case .hero: return [.hero]
-        case .server: return standsAlone ? [.serverAddress, .serverStatus] : [.hero, .serverAddress, .serverStatus]
+        case .server: return [.serverAddress, .serverStatus]
         case .reading: return [.rageFilter, .filterRules, .postStats, .markSeen, .images]
         case .appearance: return [.theme, .textSize, .tabs]
         case .writing: return [.officialCompose]
@@ -252,29 +217,7 @@ final class SettingsViewController: UIViewController {
     }
 
     private func section(at index: Int) -> Section? {
-        displayedSections.indices.contains(index) ? displayedSections[index] : nil
-    }
-
-    /// One line per section in the index: the state of the thing it holds.
-    func summary(of section: Section) -> String {
-        switch section {
-        case .hero: return ""
-        case .server:
-            switch connection {
-            case .checking: return "Checking…"
-            case let .online(version, _): return "Connected · v\(version)"
-            case .offline: return "Offline"
-            }
-        case .reading:
-            return AppSettings.filterEnabled ? (filterSummary ?? "On") : "Off"
-        case .appearance: return AppSettings.appearance.title
-        case .writing: return AppSettings.composeViaOfficialApp ? "In the X app" : "Here"
-        case .notifications: return NotificationSettingsViewController.summary
-        case .data: return imageCacheBytes.map(SettingsFormat.bytes) ?? "…"
-        case .about:
-            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-            return version
-        }
+        Section.allCases.indices.contains(index) ? Section.allCases[index] : nil
     }
 
     private func reconfigure(_ items: [Item]) {

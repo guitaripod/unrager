@@ -160,7 +160,7 @@ final class HomeViewController: FeedViewController {
     /// The feed the Home tab is showing, for the sidebar to mark.
     var currentChoice: HomeFeedChoice? { HomeFeedChoice(source: viewModel.source) }
 
-    /// Opens one of the feeds the title menu offers, for the sidebars' own rows.
+    /// Opens one of the feeds the title menu offers, for the sidebar's own rows.
     /// The iPhone's can choose one before the tab has ever been shown, so the
     /// screen loads first.
     func selectFeed(_ choice: HomeFeedChoice) {
@@ -321,8 +321,7 @@ final class HomeViewController: FeedViewController {
         UIView.animate(withDuration: 0.25) { composeButton.superview?.layoutIfNeeded() }
     }
 
-    /// The iPad's chrome carries compose — the rail's Post, or the round button
-    /// beside the floating bar — so the feed's own goes away rather than
+    /// The iPad's chrome carries compose, in a round button of its own, so the feed's own goes away rather than
     /// doubling it, or hiding behind the bar in a narrow window.
     override func setChromeCarriesCompose(_ carries: Bool) {
         guard let composeButton, composeButton.alpha != (carries ? 0 : 1) else { return }

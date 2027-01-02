@@ -43,6 +43,7 @@ final class DebugWindowFrame: UIViewController {
         view.backgroundColor = .darkGray
         content.traitOverrides.horizontalSizeClass = size.width >= 640 ? .regular : .compact
         addChild(content)
+        content.view.clipsToBounds = true
         view.addSubview(content.view)
         content.didMove(toParent: self)
         stepBench(ResizeTimer.benchSizes)

@@ -5,7 +5,8 @@ extension UIViewController {
     /// content width, so feeds, lists and text keep their shape on a wide canvas
     /// (iPad, a resized window) and fill it on a narrow one. Pin a screen's
     /// content to this instead of the view's edges; the page colour still runs
-    /// edge to edge behind it. Filling the view outranks what the content asks
+    /// edge to edge behind it, and under a sidebar that stands over the page's
+    /// leading edge, which the safe area keeps the column clear of. Filling the view outranks what the content asks
     /// for: a label or a text view that does not scroll asks for its longest
     /// line's width at the default compression resistance, and at a tie one
     /// long rule pushed the Rage filter page past both edges of a phone and cut
@@ -16,12 +17,12 @@ extension UIViewController {
             : (traitCollection.userInterfaceIdiom == .pad ? DesignSystem.padContentWidth : DesignSystem.maxContentWidth)
         let guide = UILayoutGuide()
         view.addLayoutGuide(guide)
-        let fillWidth = guide.widthAnchor.constraint(equalTo: view.widthAnchor)
+        let fillWidth = guide.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor)
         fillWidth.priority = .required - 1
         NSLayoutConstraint.activate([
             guide.topAnchor.constraint(equalTo: view.topAnchor),
             guide.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            guide.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            guide.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             guide.widthAnchor.constraint(lessThanOrEqualToConstant: cap),
             fillWidth,
         ])
@@ -30,6 +31,9 @@ extension UIViewController {
 }
 
 extension UIView {
+    /// The width a sidebar standing over this page leaves clear.
+    var clearWidth: CGFloat { safeAreaLayoutGuide.layoutFrame.width }
+
     /// Leaves the height of the iPad's floating bar free at the bottom of every
     /// list inside this view: the bar is the app's own, so no scroll view knows
     /// to stop for it.

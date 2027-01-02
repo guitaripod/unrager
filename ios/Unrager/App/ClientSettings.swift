@@ -13,26 +13,7 @@ enum ClientSettings {
         static let followingChronological = "unrager.ios.followingChronological"
         static let profilePostSort = "unrager.ios.profilePostSort"
         static let recentSearches = "unrager.ios.recentSearches"
-        static let padSidebarWidth = "unrager.ios.padSidebarWidth"
         static let padSidebarShown = "unrager.ios.padSidebarShown"
-    }
-
-    /// How wide the iPad's sidebar was dragged to, in points, or zero when it
-    /// has never been dragged and the window's own iPad decides. Clamped to the
-    /// range the grip allows so a stale or hand-edited value can't leave the
-    /// feed without room.
-    static var padSidebarWidth: CGFloat {
-        get {
-            let stored = defaults.double(forKey: Key.padSidebarWidth)
-            let narrowest = PadLayout.metrics(for: .mini).narrowestRail
-            let widest = PadLayout.metrics(for: .regular).widestRail
-            return stored > 0 ? min(max(stored, narrowest), widest) : 0
-        }
-        set {
-            let narrowest = PadLayout.metrics(for: .mini).narrowestRail
-            let widest = PadLayout.metrics(for: .regular).widestRail
-            defaults.set(newValue > 0 ? min(max(newValue, narrowest), widest) : 0, forKey: Key.padSidebarWidth)
-        }
     }
 
     /// Whether the iPad's sidebar is open. Persisted so a window reopens the

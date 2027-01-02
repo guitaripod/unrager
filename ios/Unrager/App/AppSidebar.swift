@@ -3,14 +3,15 @@ import MidgarUI
 import UIKit
 import UnragerKit
 
-/// The iPhone's sidebar over the first screen of each tab: the whole catalog,
-/// whichever tabs the bar carries, then what the phone otherwise reaches
-/// through a menu, under the iPad rail's names: Home's feeds and hidden posts,
-/// Notifications' filters and Settings' pages. A swipe from the left or the bar
-/// button opens it. Unrager sells nothing, so nothing in it is locked; its one
-/// card is a server that does not answer.
+/// The app's one sidebar: the whole catalog, whichever tabs the bar carries,
+/// then what otherwise takes a menu to reach: Home's feeds and hidden posts,
+/// Notifications' filters and Settings' pages. On an iPhone, and in an iPad
+/// window without room for it, a swipe from the left or the bar button pulls it
+/// over the first screen of each tab; a wide iPad window stands it in a column
+/// (`PadTabsController`). Unrager sells nothing, so nothing in it is locked; its
+/// one card is a server that does not answer.
 @MainActor
-final class PhoneSidebar: NSObject {
+final class AppSidebar: NSObject {
     /// Everything the sidebar is made from besides the catalog.
     struct Facts: Equatable {
         var tabs = TabItem.defaults
@@ -35,8 +36,9 @@ final class PhoneSidebar: NSObject {
     static let feeds: [HomeFeedChoice] = [.forYou, .following]
 
     /// The engine, for the calls the root makes as its stacks move: the bar button and leaving.
-    let sidebar: MidgarSidebar
+    let engine: MidgarSidebar
     private weak var root: RootViewController?
+    private weak var column: MidgarSidebarColumn?
     private var account: Whoami?
     private var serverDown = false
     private var check: Task<Void, Never>?
@@ -45,15 +47,15 @@ final class PhoneSidebar: NSObject {
 
     init(root: RootViewController) {
         self.root = root
-        sidebar = MidgarSidebar(host: root, configuration: MidgarSidebarConfiguration(isStaged: { PhoneSidebar.isStaged }))
+        engine = MidgarSidebar(host: root, configuration: MidgarSidebarConfiguration(isStaged: { AppSidebar.isStaged }))
         super.init()
-        sidebar.delegate = self
+        engine.delegate = self
     }
 
     /// Starts listening for the swipe, and asks the server whether it answers
     /// now, on every return to the app and whenever its address changes.
     func install() {
-        sidebar.install()
+        engine.install()
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(serverChanged), name: AppSettings.serverURLDidChange, object: nil)
         center.addObserver(self, selector: #selector(checkServer), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -62,20 +64,43 @@ final class PhoneSidebar: NSObject {
 
     /// Builds the panel once the window shows, and gives the first look when it is due.
     func warm() {
-        sidebar.warm()
-        sidebar.peekWhenDue()
+        engine.warm()
+        engine.peekWhenDue()
+    }
+
+    /// The same sidebar, for the split view of a window wide enough to stand it.
+    func makeColumn() -> UIViewController {
+        let column = MidgarSidebarColumn(of: engine)
+        self.column = column
+        return column
+    }
+
+    /// The window moved the sidebar into its column, or out of it: every tab's
+    /// first screen gains or loses the button that opens the drawer.
+    func arrangementChanged() {
+        engine.widthChanged()
+        for case let stack as UINavigationController in root?.viewControllers ?? [] {
+            stack.viewControllers.first.map(engine.offerButton)
+        }
+        guard root?.viewIfLoaded?.window != nil else { return }
+        warm()
+    }
+
+    /// Marks where the reader is now, in a sidebar that stands.
+    func stand() {
+        column?.stand()
     }
 
     /// A stack came to rest on `screen`: back on a first screen, the first look may be due.
     func shown(_ screen: UIViewController, in stack: UINavigationController) {
-        if stack.viewControllers.first === screen { sidebar.peekWhenDue() }
+        if stack.viewControllers.first === screen { engine.peekWhenDue() }
         reload()
     }
 
     /// The tabs, a badge or the hidden posts changed: what the sidebar lists follows.
     func reload() {
         watchHidden()
-        sidebar.reload()
+        engine.reload()
     }
 
     /// A launch that drives itself, a demo tour with its `-unrager.` settings
@@ -171,7 +196,7 @@ final class PhoneSidebar: NSObject {
         watchedHome = home
         hiddenWatch = home.viewModel.hiddenPosts.map(\.count).removeDuplicates().dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.sidebar.reload() } }
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.engine.reload() } }
     }
 
     @objc private func serverChanged() {
@@ -188,13 +213,13 @@ final class PhoneSidebar: NSObject {
             guard let self, !Task.isCancelled, AppSettings.serverURLString == server else { return }
             serverDown = !answered
             if let account { self.account = account }
-            sidebar.reload()
+            engine.reload()
         }
     }
 
 }
 
-extension PhoneSidebar: MidgarSidebarDelegate {
+extension AppSidebar: MidgarSidebarDelegate {
     func sidebarContent(_ sidebar: MidgarSidebar) -> MidgarSidebarContent {
         Self.content(facts)
     }
@@ -202,6 +227,7 @@ extension PhoneSidebar: MidgarSidebarDelegate {
     /// The tab in front, or the feed or filter its first screen shows.
     func sidebarStandingItem(_ sidebar: MidgarSidebar) -> String? {
         guard let root, root.tabs.indices.contains(root.selectedIndex) else { return nil }
+        if let place = root.pushedPlace { return place.rawValue }
         let screen = (root.selectedViewController as? UINavigationController)?.viewControllers.first
         if let choice = (screen as? HomeViewController)?.currentChoice {
             switch choice {
@@ -232,31 +258,30 @@ extension PhoneSidebar: MidgarSidebarDelegate {
             checkServer()
             root.openSettings(nil)
         } else if let tab = TabItem(rawValue: id) {
-            root.show(tab)
+            root.goToPlace(tab)
         } else if id == Identifier.hidden, let home {
-            root.show(.home)
+            root.showList(of: .home)
             root.stack(of: .home)?.pushViewController(HiddenPostsViewController(viewModel: home.viewModel), animated: true)
         } else if let choice = Self.feeds.first(where: { Identifier.feed($0) == id }) {
-            (root.show(.home) as? HomeViewController)?.selectFeed(choice)
+            (root.showList(of: .home) as? HomeViewController)?.selectFeed(choice)
         } else if let category = NotificationCategory.allCases.first(where: { Identifier.category($0) == id }) {
-            (root.show(.notifications) as? NotificationsViewController)?.selectCategory(category)
+            (root.showList(of: .notifications) as? NotificationsViewController)?.selectCategory(category)
         } else if let page = SettingsPage.allCases.first(where: { Identifier.page($0) == id }) {
             root.openSettings(page)
         }
     }
 
     func sidebarDidSelectHeader(_ sidebar: MidgarSidebar) {
-        root?.show(.myProfile)
+        root?.goToPlace(.myProfile)
     }
 
     func sidebarDidSelectFooter(_ sidebar: MidgarSidebar) {
         root?.openSettings(.changelog)
     }
 
-    /// The iPad keeps its own chrome, the rail and the floating bar.
+    /// A wide iPad window stands this same sidebar in a column instead.
     func sidebarYieldsToSystem(_ sidebar: MidgarSidebar) -> Bool {
-        guard let root else { return true }
-        return MidgarSidebar.padRule(root.traitCollection)
+        root?.standsSidebar ?? true
     }
 
     /// A row that likes or marks read on a swipe to the right keeps it, and so do a post's media and an article's pictures.

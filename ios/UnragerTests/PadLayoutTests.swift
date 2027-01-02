@@ -5,63 +5,28 @@ import UIKit
 
 @Suite("Pad layout")
 struct PadLayoutTests {
-    @Test("A tall window puts the tabs on the bottom, in one column")
-    func portrait() {
-        let layout = PadLayout.resolve(window: CGSize(width: 1032, height: 1376))
+    @Test("A tall or narrow window floats the tabs in the bar, with no room for the sidebar to stand",
+          arguments: [(1032, 1376), (834, 1194), (620, 1000), (320, 900), (375, 834), (592, 834), (834, 834), (834, 600), (917, 1032)])
+    func bar(width: Int, height: Int) {
+        let layout = PadLayout.resolve(window: CGSize(width: width, height: height))
         #expect(layout.chrome == .bottom)
-        #expect(layout.railWidth == 0)
+        #expect(!layout.hasSidebarRoom)
     }
 
-    @Test("A wide window puts the tabs on the side, with the board beside them")
-    func landscape() {
-        let layout = PadLayout.resolve(window: CGSize(width: 1376, height: 1032))
-        #expect(layout.chrome == .rail)
-        #expect(layout.railWidth == PadLayout.metrics(for: .regular).rail)
-        #expect(1376 - layout.railWidth >= PadLayout.twoColumnBoard(layout.metrics))
+    @Test("A wide window stands the sidebar with two posts across beside it",
+          arguments: [(1376, 1032), (1194, 834), (1133, 744), (1158, 756), (960, 744)])
+    func sidebar(width: Int, height: Int) {
+        let layout = PadLayout.resolve(window: CGSize(width: width, height: height))
+        #expect(layout.chrome == .sidebar)
+        #expect(layout.hasSidebarRoom)
+        #expect(CGFloat(width) - layout.metrics.sidebar >= PadLayout.twoColumnBoard(layout.metrics))
     }
 
-    @Test("A rail dragged narrow is clamped to the band its grip allows")
-    func narrowLandscape() {
-        let layout = PadLayout.resolve(window: CGSize(width: 1376, height: 1032), rail: 80)
-        #expect(layout.chrome == .rail)
-        #expect(layout.railWidth == PadLayout.metrics(for: .regular).narrowestRail)
-    }
-
-    @Test("A third of the screen is one column with the bar at the bottom")
-    func narrowWindow() {
-        let layout = PadLayout.resolve(window: CGSize(width: 620, height: 1000))
-        #expect(layout.chrome == .bottom)
-        #expect(layout.railWidth == 0)
-        #expect(MasonryLayout.columns(for: 604) == 1)
-        #expect(PadLayout.board(window: CGSize(width: 620, height: 1000)).maximumColumns == 2)
-    }
-
-    @Test("Slide Over keeps the bottom bar whatever the height")
-    func slideOver() {
-        let layout = PadLayout.resolve(window: CGSize(width: 320, height: 900))
-        #expect(layout.chrome == .bottom)
-    }
-
-    @Test("Closing the sidebar hands the tabs back to the bottom bar")
+    @Test("Closing the sidebar hands the tabs to the bar, and keeps its room")
     func closedSidebar() {
-        let open = PadLayout.resolve(window: CGSize(width: 1376, height: 1032), rail: 280)
-        let closed = PadLayout.resolve(window: CGSize(width: 1376, height: 1032), rail: 280, closed: true)
-        #expect(open.chrome == .rail)
+        let closed = PadLayout.resolve(window: CGSize(width: 1376, height: 1032), closed: true)
         #expect(closed.chrome == .bottom)
-        #expect(closed.railWidth == 0)
-    }
-
-    @Test("A rail only where the feed keeps two posts across beside it")
-    func railNeedsRoom() {
-        #expect(!PadLayout.allowsRail(window: CGSize(width: 834, height: 600)))
-        #expect(!PadLayout.allowsRail(window: CGSize(width: 800, height: 834)))
-        #expect(!PadLayout.allowsRail(window: CGSize(width: 880, height: 700)))
-        #expect(PadLayout.allowsRail(window: CGSize(width: 1194, height: 834)))
-        #expect(PadLayout.allowsRail(window: CGSize(width: 1133, height: 744)))
-        #expect(PadLayout.allowsRail(window: CGSize(width: 917, height: 1032)) == false)
-        let short = PadLayout.resolve(window: CGSize(width: 834, height: 600), screen: CGSize(width: 834, height: 1194))
-        #expect(short.chrome == .bottom)
-        #expect(PadLayout.board(window: CGSize(width: 834, height: 600)).maximumColumns == 2)
+        #expect(closed.hasSidebarRoom)
     }
 
     @Test("What kind of iPad it is comes from the screen, never the window")
@@ -74,19 +39,6 @@ struct PadLayoutTests {
         #expect(miniWindow.frame == .mini)
         #expect(PadLayout.board(window: CGSize(width: 1032, height: 600),
                                 screen: CGSize(width: 1376, height: 1032)).dense == false)
-    }
-
-    @Test("Every width from Slide Over to a 13-inch screen keeps the content area positive")
-    func everyWidthLeavesContent() {
-        for width in stride(from: 320.0, through: 1376.0, by: 2) {
-            for height in [600.0, 744, 834, 1032, 1194] {
-                let layout = PadLayout.resolve(window: CGSize(width: width, height: height),
-                                               screen: CGSize(width: 1194, height: 834))
-                let content = width - layout.railWidth
-                #expect(content >= 320)
-                if layout.chrome == .rail { #expect(width >= PadLayout.railWindowMinimum) }
-            }
-        }
     }
 
     @Test("The board adds a column as the window widens, and drops one as it narrows")
@@ -116,15 +68,6 @@ struct PadLayoutTests {
         #expect(PadLayout.Frame.of(CGSize(width: 1032, height: 1376)) == .regular)
     }
 
-    @Test("A mini's rail is narrower than a full-size iPad's, and never more than a mini can spare")
-    func miniRail() {
-        let mini = PadLayout.resolve(window: CGSize(width: 1133, height: 744))
-        let regular = PadLayout.resolve(window: CGSize(width: 1376, height: 1032))
-        #expect(mini.chrome == .rail)
-        #expect(mini.railWidth < regular.railWidth)
-        #expect(mini.railWidth == PadLayout.metrics(for: .mini).rail)
-    }
-
     @Test("A mini on its side sets three posts across with the sidebar closed, and two beside it")
     func miniBoard() {
         let landscape = CGSize(width: 1133, height: 744)
@@ -136,18 +79,18 @@ struct PadLayoutTests {
         }
         #expect(columns(in: landscape.width) == 3)
         #expect(min(landscape.width - 20, board.maximumWidth) == landscape.width - 20)
-        #expect(columns(in: landscape.width - PadLayout.resolve(window: landscape).railWidth) == 2)
+        #expect(columns(in: landscape.width - PadLayout.metrics(for: .mini).sidebar) == 2)
 
         let portrait = PadLayout.board(window: CGSize(width: 744, height: 1133))
         #expect(portrait.maximumColumns == 2)
         #expect(MasonryLayout.columns(for: 728) <= portrait.maximumColumns)
     }
 
-    @Test("A mini's bar, clearance and rail all sit tighter than a full-size iPad's")
+    @Test("A mini's bar, clearance and sidebar all sit tighter than a full-size iPad's")
     func miniMetrics() {
         let mini = PadLayout.metrics(for: .mini)
         let regular = PadLayout.metrics(for: .regular)
-        #expect(mini.rail < regular.rail)
+        #expect(mini.sidebar < regular.sidebar)
         #expect(mini.barHeight < regular.barHeight)
         #expect(mini.barClearance < regular.barClearance)
         #expect(mini.barWidth < regular.barWidth)
@@ -164,12 +107,12 @@ struct PadLayoutTests {
     @Test("A window that only grows taller can turn the board from three columns to two at the same width")
     func heightAloneTurnsTheBoard() {
         let screen = CGSize(width: 1366, height: 1024)
-        let wide = PadLayout.board(window: CGSize(width: 900, height: 850), screen: screen)
-        let tall = PadLayout.board(window: CGSize(width: 900, height: 1000), screen: screen)
+        let wide = PadLayout.board(window: CGSize(width: 970, height: 850), screen: screen)
+        let tall = PadLayout.board(window: CGSize(width: 970, height: 1010), screen: screen)
         #expect(wide != tall)
         #expect(tall.maximumColumns == 2)
         #expect(wide.maximumColumns > tall.maximumColumns)
-        let board = CGFloat(900 - 20)
+        let board = CGFloat(970 - 20)
         #expect(min(board, wide.maximumWidth) == min(board, tall.maximumWidth))
     }
 }

@@ -52,8 +52,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     #if DEBUG
-    /// The Settings tab is a split view controller on iPad and a plain stack on
-    /// the phone; the routes want the rows column either way.
     /// The crash the app recorded on its way down, if any: when it happened,
     /// then what. "none" until something has taken the app with it.
     private static func lastCrashReport() -> String {
@@ -66,17 +64,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private static func settingsRows(in root: RootViewController) -> SettingsViewController? {
-        if let split = root.viewControllers?[3] as? SettingsSplitViewController {
-            return split.rowsNavigation?.viewControllers.first as? SettingsViewController
-        }
         return (root.viewControllers?[3] as? UINavigationController)?.topViewController as? SettingsViewController
     }
 
     private static func pushSettings(_ page: UIViewController, in root: RootViewController) {
-        if let split = root.viewControllers?[3] as? SettingsSplitViewController {
-            split.push(page)
-            return
-        }
         (root.viewControllers?[3] as? UINavigationController)?.pushViewController(page, animated: false)
     }
 

@@ -15,7 +15,6 @@ struct PadReachTests {
         #expect(reach.outerEdge == nil)
         #expect(!reach.hugsSide)
         #expect(reach.primarySide == .trailing)
-        #expect(reach.railInReach)
     }
 
     @Test("A window against one edge of a landscape screen hugs that edge")
@@ -25,12 +24,10 @@ struct PadReachTests {
         #expect(left.outerEdge == .leading)
         #expect(left.hugsSide)
         #expect(left.primarySide == .leading)
-        #expect(left.railInReach)
         let right = PadReach.resolve(window: CGRect(x: 820, y: 0, width: 374, height: 834),
                                      screen: landscape, rightToLeft: false)
         #expect(right.outerEdge == .trailing)
         #expect(right.primarySide == .trailing)
-        #expect(!right.railInReach)
     }
 
     @Test("A floating window, or a portrait iPad, keeps the usual places")
@@ -45,7 +42,6 @@ struct PadReachTests {
         #expect(tall.outerEdge == .leading)
         #expect(!tall.hugsSide)
         #expect(tall.primarySide == .trailing)
-        #expect(tall.railInReach)
     }
 
     @Test("Right to left, the screen's left edge is the trailing one")

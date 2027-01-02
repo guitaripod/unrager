@@ -3,11 +3,11 @@ import MidgarUI
 import Testing
 @testable import Unrager
 
-@Suite("The iPhone's sidebar")
+@Suite("The sidebar")
 @MainActor
-struct PhoneSidebarTests {
-    private typealias Sidebar = PhoneSidebar
-    private typealias Identifier = PhoneSidebar.Identifier
+struct AppSidebarTests {
+    private typealias Sidebar = AppSidebar
+    private typealias Identifier = AppSidebar.Identifier
 
     private func ids(_ facts: Sidebar.Facts) -> [String] {
         Sidebar.content(facts).sections.flatMap(\.items).map(\.id)
@@ -22,8 +22,8 @@ struct PhoneSidebarTests {
         }
     }
 
-    @Test("The rail's places follow under their tabs' names: Home's feeds, the filters, Settings' pages")
-    func theRailsPlaces() {
+    @Test("Every place follows under their tabs' names: Home's feeds, the filters, Settings' pages")
+    func theTabsPlaces() {
         let content = Sidebar.content(Sidebar.Facts(tabs: [.home, .notifications, .settings]))
         let titled = content.sections.filter { $0.title != nil }
         #expect(titled.map(\.title) == ["Home", "Notifications", "Settings"])

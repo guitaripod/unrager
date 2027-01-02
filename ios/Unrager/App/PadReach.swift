@@ -28,11 +28,6 @@ struct PadReach: Equatable {
     /// where a portrait iPad expects them.
     var hugsSide: Bool { heldSideways && outerEdge != nil }
 
-    /// Whether a rail down the window's leading edge sits under a thumb. A
-    /// window sharing the screen from its trailing side has its leading edge in
-    /// the middle of the screen, so its tabs belong in the bar along the bottom.
-    var railInReach: Bool { !(heldSideways && outerEdge == .trailing) }
-
     /// Reads where a window of `window` (in screen points) sits on a screen of
     /// `screen`; the edges are compared with a point of slack for rounding.
     static func resolve(window: CGRect, screen: CGRect, rightToLeft: Bool) -> PadReach {

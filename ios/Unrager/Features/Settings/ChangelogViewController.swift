@@ -26,7 +26,7 @@ final class ChangelogViewController: UIViewController {
         loadingIndicator.hidesWhenStopped = true
         view.addManaged(loadingIndicator)
         NSLayoutConstraint.activate([
-            loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            loadingIndicator.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
         loadingIndicator.startAnimating()

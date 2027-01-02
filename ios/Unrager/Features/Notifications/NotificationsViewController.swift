@@ -94,7 +94,7 @@ final class NotificationsViewController: UIViewController {
     /// The lens the list is showing, for the sidebar to mark.
     var currentCategory: NotificationCategory { category }
 
-    /// Opens one of the notification lenses, for the sidebars' own rows. The
+    /// Opens one of the notification lenses, for the sidebar's own rows. The
     /// iPhone's can choose one before the tab has ever been shown, so the
     /// screen loads first.
     func selectCategory(_ newCategory: NotificationCategory) {
@@ -110,6 +110,7 @@ final class NotificationsViewController: UIViewController {
         }
         chipBar.select(newCategory)
         applyCategory()
+        noteScreenForWindow()
     }
 
     /// Shows the surface for the chosen chip: the embedded mentions feed
@@ -459,7 +460,7 @@ final class NotificationsViewController: UIViewController {
             emptyState.trailingAnchor.constraint(equalTo: contentGuide.trailingAnchor),
             emptyState.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             newPill.topAnchor.constraint(equalTo: chipBar.bottomAnchor, constant: DesignSystem.Spacing.s),
-            newPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            newPill.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
         ])
         chipBar.softenTopEdge(of: collectionView)
         chipBar.onSelect = { [weak self] category in self?.setCategory(category) }

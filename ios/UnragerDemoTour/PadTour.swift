@@ -58,7 +58,7 @@ final class PadTour: XCTestCase {
         selectTab("Settings", snapAs: "09-landscape-settings")
     }
 
-    /// The wide window in the dark, where the rail and the glass have to carry
+    /// The wide window in the dark, where the sidebar and the glass have to carry
     /// themselves without a page colour underneath.
     func testPadLandscapeDark() {
         launch(.landscapeLeft, screen: "home", appearance: 2)
@@ -67,29 +67,33 @@ final class PadTour: XCTestCase {
         snap("11-landscape-dark-thread")
     }
 
-    /// The sidebar itself: closed from its own button, reopened from the
-    /// navigation bar, and dragged wider.
+    /// The standing sidebar closed and opened again with ⌘\\: closed, its tabs
+    /// are in the bar.
     func testPadSidebar() {
-        launch(.landscapeLeft, screen: "home", sidebarWidth: 248)
-        let show = app.buttons["Show sidebar"].firstMatch
-        if show.waitForExistence(timeout: 2.5) { show.tap(); pause(1.5) }
-        if app.buttons["Hide sidebar"].firstMatch.waitForExistence(timeout: 2) == false {
-            app.typeKey("\\", modifierFlags: .command)
-            pause(1.5)
-        }
+        launch(.landscapeLeft, screen: "home")
         snap("15-sidebar-open")
-        let hide = app.buttons["Hide sidebar"].firstMatch
-        if hide.waitForExistence(timeout: 4) { hide.tap() } else { XCTFail("no hide button") }
+        app.typeKey("\\", modifierFlags: .command)
         pause(2)
         snap("16-sidebar-closed")
         app.typeKey("\\", modifierFlags: .command)
         pause(2)
-        // The grip is the rail's own last few points, which a 1376-point window
-        // puts at about a fifth of its width.
-        let grip = app.coordinate(withNormalizedOffset: CGVector(dx: 0.202, dy: 0.6))
-        grip.press(forDuration: 0.3, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.285, dy: 0.6)))
+        snap("17-sidebar-open-again")
+    }
+
+    /// The same sidebar as a drawer in a tall window, from its bar button, and
+    /// a place followed from it.
+    func testPadDrawer() {
+        launch(.portrait, screen: "home")
+        let button = app.buttons["sidebar.button"].firstMatch
+        guard button.waitForExistence(timeout: 4) else { XCTFail("no sidebar button"); return }
+        button.tap()
         pause(2)
-        snap("17-sidebar-wide")
+        snap("28-drawer-open")
+        let likes = app.cells.staticTexts["Likes"].firstMatch
+        guard likes.waitForExistence(timeout: 3) else { XCTFail("no Likes row"); return }
+        likes.tap()
+        pause(3)
+        snap("29-drawer-likes")
     }
 
     /// The board: two columns of posts while nothing is open, a single column
@@ -99,8 +103,8 @@ final class PadTour: XCTestCase {
         snap("18-board")
         tapPost(0)
         snap("19-board-detail")
-        let close = app.buttons["Close"].firstMatch
-        if close.waitForExistence(timeout: 4) { close.tap() } else { XCTFail("no close button") }
+        let back = app.buttons["Back"].firstMatch
+        if back.waitForExistence(timeout: 4) { back.tap() } else { XCTFail("no way back") }
         pause(2)
         snap("20-board-again")
     }
@@ -138,7 +142,7 @@ final class PadTour: XCTestCase {
         snap("45-notifications-panel")
     }
 
-    /// Settings in a wide window: the rail must still be there, on the root and
+    /// Settings in a wide window: the sidebar must still be there, on the root and
     /// on a pushed page.
     func testPadSettingsLandscape() {
         launch(.landscapeLeft, screen: "settings")
@@ -173,15 +177,9 @@ final class PadTour: XCTestCase {
     func testPadSidebarSections() {
         launch(.landscapeLeft, screen: "home")
         snap("23-sidebar-feeds")
-        let following = app.buttons["Following"].firstMatch
-        if following.waitForExistence(timeout: 3) { following.tap() } else { XCTFail("no Following row") }
-        pause(4)
+        choosePlace("home.following")
         snap("24-sidebar-following")
-        app.buttons["Notifications"].firstMatch.tap()
-        pause(2)
-        let likes = app.buttons["Likes"].firstMatch
-        if likes.waitForExistence(timeout: 3) { likes.tap() } else { XCTFail("no Likes row") }
-        pause(4)
+        choosePlace("notifications.likes")
         snap("25-sidebar-likes")
     }
 
@@ -207,12 +205,17 @@ final class PadTour: XCTestCase {
     func testPadFold() {
         launch(.landscapeLeft, screen: "home")
         tapPost(0)
-        XCUIDevice.shared.orientation = .portrait
-        pause(4)
-        snap("13-portrait-after-fold")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        pause(4)
-        snap("14-landscape-after-unfold")
+        turn(.portrait, snapAs: "13-portrait-after-fold")
+        turn(.landscapeLeft, snapAs: "14-landscape-after-unfold")
+    }
+
+    /// The same turns over a tab's own list: the sidebar leaves its column for
+    /// the drawer and comes back, and the page keeps its bar and its posts.
+    func testPadFoldHome() {
+        launch(.landscapeLeft, screen: "home")
+        turn(.portrait, snapAs: "26-home-after-fold")
+        XCTAssertTrue(app.buttons["Notifications"].firstMatch.isHittable, "no floating bar")
+        turn(.landscapeLeft, snapAs: "27-home-after-unfold")
     }
 
     /// What the composer looks like on a wide screen: a centred card, not a
@@ -224,8 +227,7 @@ final class PadTour: XCTestCase {
 
     // MARK: - Steps
 
-    private func launch(_ orientation: UIDeviceOrientation, screen: String, appearance: Int = 1,
-                        sidebarWidth: Int? = nil) {
+    private func launch(_ orientation: UIDeviceOrientation, screen: String, appearance: Int = 1) {
         app.launchArguments = [
             "-unrager.serverURL", "http://127.0.0.1:8790",
             "-unrager.filterEnabled", "0",
@@ -236,9 +238,24 @@ final class PadTour: XCTestCase {
         ]
         XCUIDevice.shared.orientation = orientation
         app.launchEnvironment["UNRAGER_SCREEN"] = screen
-        if let sidebarWidth { app.launchEnvironment["UNRAGER_PAD_SIDEBAR"] = "\(sidebarWidth)" }
         app.launch()
         pause(9)
+    }
+
+    /// Taps a row of the sidebar, by the identifier its item has.
+    private func choosePlace(_ id: String) {
+        let row = app.cells["sidebar.\(id)"].firstMatch
+        if row.waitForExistence(timeout: 4) { row.tap() } else { XCTFail("no \(id) row") }
+        pause(4)
+    }
+
+    /// Turns the iPad and checks that the page in front came along.
+    private func turn(_ orientation: UIDeviceOrientation, snapAs shot: String) {
+        XCUIDevice.shared.orientation = orientation
+        pause(4)
+        snap(shot)
+        XCTAssertTrue(app.navigationBars.allElementsBoundByIndex.contains { $0.isHittable }, "no bar over the page")
+        XCTAssertTrue(app.cells.firstMatch.exists, "no posts on the page")
     }
 
     /// Taps a post's own words: a tap on a picture opens the viewer, and one on
@@ -253,7 +270,7 @@ final class PadTour: XCTestCase {
     private func selectTab(_ name: String, snapAs shot: String) {
         let tab = app.buttons[name].firstMatch
         guard tab.waitForExistence(timeout: 4) else {
-            XCTFail("no \(name) tab in the rail")
+            XCTFail("no \(name) tab")
             return
         }
         tab.tap()

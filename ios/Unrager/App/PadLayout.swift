@@ -1,20 +1,20 @@
 import UIKit
 
-/// Where an iPad window puts its tabs and its board: a rail down the side of a
-/// wide window with the board beside it, or, in a tall or narrow window, a
-/// floating bar along the bottom. A post opens over the board on the tab's own
+/// Where an iPad window puts its tabs and its board: the sidebar standing down
+/// the side of a wide window with the board beside it, or, in a tall or narrow
+/// window, a floating bar along the bottom. A post opens over the board on the tab's own
 /// stack (`PostOpening`), so it needs no room of its own here. Pure numbers, so
 /// every break point is testable without a window.
 struct PadLayout: Equatable {
     enum Chrome: Equatable {
-        /// Tabs down the leading edge, the iPad's widest shape.
-        case rail
+        /// The sidebar stands down the leading edge, the iPad's widest shape.
+        case sidebar
         /// Tabs in a floating bar above the bottom edge.
         case bottom
     }
 
     /// The iPad this window is on. A mini is the same idea with less room:
-    /// a narrower rail, and a third post across only where the width has room
+    /// a narrower sidebar, and a third post across only where the width has room
     /// for it, which is a landscape window with the sidebar closed.
     enum Frame: Equatable {
         case mini
@@ -31,10 +31,8 @@ struct PadLayout: Equatable {
 
     /// Every number that changes between a mini and a full-size window.
     struct Metrics: Equatable {
-        /// The rail's width when the reader has never dragged it.
-        var rail: CGFloat
-        var narrowestRail: CGFloat
-        var widestRail: CGFloat
+        /// The width the sidebar stands at until the reader drags its edge.
+        var sidebar: CGFloat
         /// The most posts the board may set side by side.
         var boardColumns: Int
         /// How narrow a post may get before the board drops a column.
@@ -46,31 +44,33 @@ struct PadLayout: Equatable {
         /// before it is squeezed.
         var barWidth: CGFloat
         var barItemWidth: CGFloat
-        /// How much of the window's width the rail may claim.
-        var railShare: CGFloat
     }
 
     private static let profiles: [Frame: Metrics] = [
         .regular: Metrics(
-            rail: 280, narrowestRail: 232, widestRail: 380,
+            sidebar: 320,
             boardColumns: 3, boardColumnWidth: 300,
-            barHeight: 62, barClearance: 84, barWidth: 560, barItemWidth: 86, railShare: 0.26),
+            barHeight: 62, barClearance: 84, barWidth: 560, barItemWidth: 86),
         .mini: Metrics(
-            rail: 208, narrowestRail: 188, widestRail: 264,
+            sidebar: 300,
             boardColumns: 3, boardColumnWidth: 300,
-            barHeight: 56, barClearance: 78, barWidth: 470, barItemWidth: 78, railShare: 0.3),
+            barHeight: 56, barClearance: 78, barWidth: 470, barItemWidth: 78),
     ]
 
+    /// How far the sidebar's edge can be dragged.
+    static let narrowestSidebar: CGFloat = 280
+    static let widestSidebar: CGFloat = 380
+
     /// A window has to be at least this wide — and wider than it is tall —
-    /// before the tabs move off the bottom. Below it a rail would leave the feed
+    /// before the sidebar stands in it. Below it a column would leave the feed
     /// a single starved column: two thirds of an 11-inch iPad on its side, or a
     /// short window across the top of a portrait one, keep the bar and get a
     /// board of two instead.
-    static let railWindowMinimum: CGFloat = 900
+    static let sidebarWindowMinimum: CGFloat = 960
 
-    /// Whether a window this shape has room for the rail at all.
-    static func allowsRail(window: CGSize) -> Bool {
-        window.width > window.height && window.width >= railWindowMinimum
+    /// Whether a window this shape has room for the sidebar to stand.
+    static func allowsSidebar(window: CGSize) -> Bool {
+        window.width > window.height && window.width >= sidebarWindowMinimum
     }
 
     static func metrics(for frame: Frame) -> Metrics {
@@ -79,29 +79,23 @@ struct PadLayout: Equatable {
 
     var chrome: Chrome
     var frame: Frame
-    var railWidth: CGFloat
-    /// The cap on the board's columns, before the width decides.
-    var boardColumns: Int
+    /// Whether the window has room for the sidebar to stand, open or closed.
+    var hasSidebarRoom: Bool
 
     var metrics: Metrics { Self.metrics(for: frame) }
 
-    /// Resolves the chrome and the columns for a window of `window` points on a
-    /// screen of `screen` points (the window itself when unknown), with the
-    /// sidebar at `rail` points wide — or `0` for the frame's own default — and
-    /// closed, which gives its room back to the columns.
-    static func resolve(window: CGSize, screen: CGSize? = nil, rail: CGFloat = 0,
-                        closed: Bool = false) -> PadLayout {
-        let frame = Frame.of(screen ?? window)
-        let metrics = metrics(for: frame)
-        let tall = PadLayout(chrome: .bottom, frame: frame, railWidth: 0, boardColumns: metrics.boardColumns)
-        guard allowsRail(window: window), !closed else {
-            return tall
-        }
-        // A rail is a slice of the window, never a fifth of a mini's screen.
-        let share = min(metrics.widestRail, max(metrics.narrowestRail,
-                                                (window.width * metrics.railShare).rounded()))
-        let width = min(max(rail > 0 ? rail : metrics.rail, metrics.narrowestRail), share)
-        return PadLayout(chrome: .rail, frame: frame, railWidth: width, boardColumns: metrics.boardColumns)
+    /// Resolves the chrome for a window of `window` points on a screen of
+    /// `screen` points (the window itself when unknown). A sidebar that is
+    /// `closed` hands its tabs to the bar.
+    static func resolve(window: CGSize, screen: CGSize? = nil, closed: Bool = false) -> PadLayout {
+        let room = allowsSidebar(window: window)
+        return PadLayout(chrome: room && !closed ? .sidebar : .bottom, frame: Frame.of(screen ?? window), hasSidebarRoom: room)
+    }
+
+    /// How far the floating bar sits above the window's bottom edge: the room a
+    /// mini has for it is a little tighter than a 13-inch window's.
+    static func barLift(for frame: Frame) -> CGFloat {
+        frame == .mini ? 10 : 12
     }
 
     /// The narrowest board that still sets two posts side by side.
@@ -118,7 +112,7 @@ struct PadLayout: Equatable {
     static func board(window: CGSize, screen: CGSize? = nil) -> Board {
         let frame = Frame.of(screen ?? window)
         let metrics = metrics(for: frame)
-        let columns = allowsRail(window: window) ? metrics.boardColumns : 2
+        let columns = allowsSidebar(window: window) ? metrics.boardColumns : 2
         return Board(minimumColumnWidth: metrics.boardColumnWidth,
                      maximumColumns: columns,
                      maximumWidth: CGFloat(columns) * 480,

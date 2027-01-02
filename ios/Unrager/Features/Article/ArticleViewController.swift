@@ -141,10 +141,10 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         let guide = UILayoutGuide()
         view.addLayoutGuide(guide)
         let cap = traitCollection.userInterfaceIdiom == .pad ? DesignSystem.readerWidth : 10_000
-        let fill = guide.widthAnchor.constraint(equalTo: view.widthAnchor)
+        let fill = guide.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor)
         fill.priority = .required - 1
         NSLayoutConstraint.activate([
-            guide.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            guide.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             guide.widthAnchor.constraint(lessThanOrEqualToConstant: cap),
             fill,
         ])
@@ -308,7 +308,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         view.addManaged(progressTrack)
         progressTrack.addManaged(progressFill)
         NSLayoutConstraint.activate([
-            progressTrack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            progressTrack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             progressTrack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             progressTrack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             progressTrack.heightAnchor.constraint(equalToConstant: 2.5),
@@ -336,7 +336,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         }, for: .touchUpInside)
         view.addManaged(backToStart)
         NSLayoutConstraint.activate([
-            backToStart.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            backToStart.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             backToStart.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
         ])
     }
@@ -549,7 +549,7 @@ final class ArticleViewController: UIViewController, UIScrollViewDelegate, Tweet
         }
         cover.superview?.isHidden = false
         coverRatio = min(max(CGFloat(ratio ?? 0.5625), 0.4), 0.8)
-        let width = max(view.bounds.width, 320)
+        let width = max(view.clearWidth, 320)
         cover.load(url: url, targetSize: CGSize(width: width, height: width * coverRatio))
         updateCoverHeight()
     }

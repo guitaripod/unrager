@@ -287,7 +287,7 @@ final class ProfileMediaViewController: UIViewController {
     private var widePins: [NSLayoutConstraint] = []
 
     private var wantsWide: Bool {
-        traitCollection.userInterfaceIdiom == .pad && view.bounds.width >= 820
+        traitCollection.userInterfaceIdiom == .pad && view.clearWidth >= 820
     }
 
     private func applyContentWidth() {
@@ -296,8 +296,8 @@ final class ProfileMediaViewController: UIViewController {
             widePins = [
                 collectionView.topAnchor.constraint(equalTo: view.topAnchor),
                 collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                collectionView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-                collectionView.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -16).priority(.defaultHigh),
+                collectionView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+                collectionView.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -16).priority(.defaultHigh),
                 collectionView.widthAnchor.constraint(lessThanOrEqualToConstant: 1240),
             ]
         }

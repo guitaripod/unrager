@@ -6,6 +6,8 @@ The project follows [semantic versioning](https://semver.org). Breaking changes 
 
 ## [Unreleased]
 
+- **The iPad has the same sidebar in every window.** In Split View, upright and in small windows it slides in from the left edge or its button; in a wide window it stands beside the page in the system's own split view. It replaces the iPad's hand-made sidebar, and Settings opens as one list.
+
 - **The sidebar's head shows Unrager's icon as a solid thing.** It turns around once when the sidebar opens and spins under a finger; a tap still opens your profile.
 
 - **The app runs on iOS 18.** Phones that stop there, such as the iPhone XS, get the whole app, with the system's frosted material where newer versions draw Liquid Glass.

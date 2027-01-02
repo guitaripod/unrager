@@ -125,8 +125,8 @@ final class ProfileViewController: FeedViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if view.bounds.width != measuredWidth {
-            measuredWidth = view.bounds.width
+        if view.clearWidth != measuredWidth {
+            measuredWidth = view.clearWidth
             applyHeaderState()
         }
         updateBanner(for: activeScrollView)
@@ -275,7 +275,7 @@ final class ProfileViewController: FeedViewController {
     /// the header was filled in would cut the name off.
     private func applyHeaderState() {
         guard isViewLoaded else { return }
-        let width = view.bounds.width
+        let width = view.clearWidth
         for header in headers {
             header.setOwnProfile(isOwnProfile)
             header.setState(loadState)
@@ -567,9 +567,9 @@ final class ProfileViewController: FeedViewController {
         width.priority = .defaultHigh
         NSLayoutConstraint.activate([
             pinnedTabs.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 6),
-            pinnedTabs.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            pinnedTabs.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             pinnedTabs.heightAnchor.constraint(equalToConstant: 44),
-            pinnedTabs.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 16),
+            pinnedTabs.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
             width,
         ])
         pinnedTabs.onChange = { [weak self] index in self?.setSection(Section(rawValue: index) ?? .posts) }
